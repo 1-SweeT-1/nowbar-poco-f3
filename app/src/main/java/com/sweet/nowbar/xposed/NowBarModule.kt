@@ -36,6 +36,14 @@ import kotlin.math.abs
 
 class NowBarModule : IXposedHookLoadPackage {
 
+    companion object {
+        @Volatile
+        private var sModuleEnabled = true
+
+        @JvmStatic
+        fun isModuleEnabledStatic(): Boolean = sModuleEnabled
+    }
+
     private var pillView: NowBarPillView? = null
     private var windowManager: WindowManager? = null
     private var windowParams: WindowManager.LayoutParams? = null
@@ -113,7 +121,9 @@ class NowBarModule : IXposedHookLoadPackage {
     private var lastLpY = Int.MIN_VALUE
     private var lastLpFlags = Int.MIN_VALUE
     private var wasChargingPlugged = false
-    private var moduleEnabled = true
+    private var moduleEnabled: Boolean
+        get() = sModuleEnabled
+        set(value) { sModuleEnabled = value }
     private var showOnHome = true
     private var showCustomOverlay = true
     private var lockX = 0
@@ -176,6 +186,15 @@ class NowBarModule : IXposedHookLoadPackage {
         hookKeyguardState(lpparam.classLoader)
     }
 
+    private fun loadPersistedModuleEnabled(ctx: Context) {
+        try {
+            moduleEnabled = ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE)
+                .getBoolean("module_enabled", true)
+        } catch (t: Throwable) {
+            XposedBridge.log("NowBar: could not read module_enabled, keeping default: ${t.message}")
+        }
+    }
+
     private fun hookSystemUIStart(classLoader: ClassLoader) {
         val candidates = listOf(
             "com.android.systemui.SystemUIApplication",
@@ -193,6 +212,7 @@ class NowBarModule : IXposedHookLoadPackage {
                                 XposedHelpers.getObjectField(obj, "mContext") as? Context
                             }.getOrNull()
                         } ?: return
+                        loadPersistedModuleEnabled(ctx)
                         Handler(Looper.getMainLooper()).post {
                             attachOverlay(ctx.applicationContext)
                         }
@@ -1395,6 +1415,7 @@ class NowBarModule : IXposedHookLoadPackage {
                         homeTop = intent.getBooleanExtra(NowBarActions.EXTRA_HOME_TOP, homeTop)
                         ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE)
                             .edit()
+                            .putBoolean("module_enabled", moduleEnabled)
                             .putBoolean("show_custom_overlay", showCustomOverlay)
                             .putBoolean("hide_lock_content", hideLockContent)
                             .putBoolean("status_bar_pill", statusBarPill)
