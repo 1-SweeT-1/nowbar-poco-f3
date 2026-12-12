@@ -244,7 +244,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     }
 
     // Slim 2.5dp bottom progress bar for collapsed Media / Charging cards
-    private val miniProgressBar = ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
+    private val miniProgressBar = android.widget.ProgressBar(context, null, android.R.attr.progressBarStyleHorizontal).apply {
         max = 100
         progress = 0
         progressTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#34D17A"))
