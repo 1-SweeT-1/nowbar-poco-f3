@@ -1,0 +1,18 @@
+[
+  {
+    "name": "Git Status",
+    "cmd": "git status -s"
+  },
+  {
+    "name": "آخر 5 Commits",
+    "cmd": "git log -n 5 --oneline"
+  },
+  {
+    "name": "دفع التحديث لـ GitHub",
+    "cmd": "git add -A && git commit -m 'update' && git push"
+  },
+  {
+    "name": "فحص ملفات Kotlin",
+    "cmd": "Get-ChildItem -Recurse -Filter *.kt | Select-Object -First 15 Name, LastWriteTime"
+  }
+]
