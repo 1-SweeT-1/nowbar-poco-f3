@@ -39,7 +39,7 @@ object SafeHook {
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     try {
                         if (!NowBarModule.isModuleEnabledStatic()) return
-                        originalCallback.beforeHookedMethod(param)
+                        XposedHelpers.callMethod(originalCallback, "beforeHookedMethod", param)
                     } catch (t: Throwable) {
                         XposedBridge.log("NowBar: SafeHook error in beforeHookedMethod for $className.$methodName: ${t.message}")
                     }
@@ -48,7 +48,7 @@ object SafeHook {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     try {
                         if (!NowBarModule.isModuleEnabledStatic()) return
-                        originalCallback.afterHookedMethod(param)
+                        XposedHelpers.callMethod(originalCallback, "afterHookedMethod", param)
                     } catch (t: Throwable) {
                         XposedBridge.log("NowBar: SafeHook error in afterHookedMethod for $className.$methodName: ${t.message}")
                     }
@@ -81,7 +81,7 @@ object SafeHook {
                 override fun beforeHookedMethod(param: MethodHookParam) {
                     try {
                         if (!NowBarModule.isModuleEnabledStatic()) return
-                        callback.beforeHookedMethod(param)
+                        XposedHelpers.callMethod(callback, "beforeHookedMethod", param)
                     } catch (t: Throwable) {
                         XposedBridge.log("NowBar: SafeHook error in beforeHookedMethod for all methods $className.$methodName: ${t.message}")
                     }
@@ -90,7 +90,7 @@ object SafeHook {
                 override fun afterHookedMethod(param: MethodHookParam) {
                     try {
                         if (!NowBarModule.isModuleEnabledStatic()) return
-                        callback.afterHookedMethod(param)
+                        XposedHelpers.callMethod(callback, "afterHookedMethod", param)
                     } catch (t: Throwable) {
                         XposedBridge.log("NowBar: SafeHook error in afterHookedMethod for all methods $className.$methodName: ${t.message}")
                     }
