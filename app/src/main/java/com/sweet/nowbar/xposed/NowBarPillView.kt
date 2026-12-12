@@ -122,20 +122,39 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         return col
     }
 
-    // Subtle 2-layer stacked card peek underneath when multiple cards are active (One UI 7 Now Bar depth)
+    private val appIconCache = HashMap<String, android.graphics.drawable.Drawable?>()
+
+    private fun getCachedAppIcon(pkg: String): android.graphics.drawable.Drawable? {
+        if (pkg.isBlank()) return null
+        if (appIconCache.containsKey(pkg)) return appIconCache[pkg]
+        val d = runCatching { context.packageManager.getApplicationIcon(pkg) }.getOrNull()
+        if (appIconCache.size > 48) appIconCache.clear()
+        appIconCache[pkg] = d
+        return d
+    }
+
+    private fun cardPeekBaseColor(card: NowBarCard?): Int = when (card) {
+        is NowBarCard.Call -> Color.parseColor("#B0102A42")
+        is NowBarCard.Media -> Color.parseColor("#B0122A22")
+        is NowBarCard.Timer -> Color.parseColor("#B02B1F12")
+        is NowBarCard.Charging -> Color.parseColor("#B00F2B1D")
+        else -> Color.parseColor("#A81C1E26")
+    }
+
+    // Visible 2-layer stacked card deck underneath front card (One UI 7 Now Bar depth)
     private val stackPeek2 = View(context).apply {
         background = GradientDrawable().apply {
-            setColor(Color.parseColor("#3D1C1E26"))
+            setColor(Color.parseColor("#6E1C1E26"))
             cornerRadius = dp(26).toFloat()
-            setStroke(dp(1), Color.parseColor("#18FFFFFF"))
+            setStroke(dp(1), Color.parseColor("#24FFFFFF"))
         }
         visibility = View.GONE
     }
     private val stackPeek = View(context).apply {
         background = GradientDrawable().apply {
-            setColor(Color.parseColor("#661C1E26"))
+            setColor(Color.parseColor("#A81C1E26"))
             cornerRadius = dp(28).toFloat()
-            setStroke(dp(1), Color.parseColor("#22FFFFFF"))
+            setStroke(dp(1), Color.parseColor("#33FFFFFF"))
         }
         visibility = View.GONE
     }
@@ -239,7 +258,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     private val verticalDots = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
-        setPadding(dp(8), 0, dp(2), 0)
+        setPadding(dp(10), 0, dp(4), 0)
         visibility = View.GONE
     }
 
@@ -485,22 +504,22 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         )
         container.addView(expandedSection)
 
-        val peek2Lp = LayoutParams(dp(190), dp(38), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            topMargin = dp(11)
+        val peek2Lp = LayoutParams(dp(192), dp(36), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = dp(0)
         }
         addView(stackPeek2, peek2Lp)
 
-        val peekLp = LayoutParams(dp(208), dp(42), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
-            topMargin = dp(6)
+        val peekLp = LayoutParams(dp(220), dp(42), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = dp(7)
         }
         addView(stackPeek, peekLp)
 
         val mainLp = LayoutParams(
             ViewGroup.LayoutParams.WRAP_CONTENT,
             ViewGroup.LayoutParams.WRAP_CONTENT,
-            Gravity.CENTER
+            Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
         ).apply {
-            bottomMargin = dp(5)
+            bottomMargin = dp(15)
         }
         addView(container, mainLp)
 
@@ -1133,8 +1152,26 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         compactSub.setTextColor(if (followLight) Color.parseColor("#B314161D") else Color.parseColor("#B3FFFFFF"))
         expandedInfoText.setTextColor(if (followLight) Color.parseColor("#E614161D") else Color.parseColor("#E6FFFFFF"))
         val isSysEventTop = card is NowBarCard.SystemEvent
-        stackPeek.visibility = if (!isExpanded && !isSlimMini && !isSysEventTop && cards.size > 1) View.VISIBLE else View.GONE
-        stackPeek2.visibility = if (!isExpanded && !isSlimMini && !isSysEventTop && cards.size > 2) View.VISIBLE else View.GONE
+        val showPeek1 = !isExpanded && !isSlimMini && !isSysEventTop && cards.size > 1
+        val showPeek2 = !isExpanded && !isSlimMini && !isSysEventTop && cards.size > 2
+        stackPeek.visibility = if (showPeek1) View.VISIBLE else View.GONE
+        stackPeek2.visibility = if (showPeek2) View.VISIBLE else View.GONE
+        if (showPeek1) {
+            val nextCard = cards.getOrNull((currentIndex + 1) % cards.size)
+            (stackPeek.background as? GradientDrawable)?.setColor(cardPeekBaseColor(nextCard))
+        }
+        if (showPeek2) {
+            val nextCard2 = cards.getOrNull((currentIndex + 2) % cards.size)
+            (stackPeek2.background as? GradientDrawable)?.setColor(cardPeekBaseColor(nextCard2))
+            stackPeek2.alpha = 0.65f
+        }
+        (container.layoutParams as? LayoutParams)?.let { lp ->
+            val targetBottom = dp(if (showPeek2) 15 else if (showPeek1) 8 else 2)
+            if (lp.bottomMargin != targetBottom) {
+                lp.bottomMargin = targetBottom
+                container.layoutParams = lp
+            }
+        }
         dotsIndicator.visibility = View.GONE
         if (!isSysEventTop && cards.size > 1 && !isSlimMini) {
             updateVerticalDots(cards.size, currentIndex)
@@ -1383,9 +1420,22 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                         container.background = createPillBackground(isExpanded, Color.parseColor("#FF14161D"))
                     }
                 } else {
-                    artView.visibility = View.GONE
-                    iconBadge.visibility = View.VISIBLE
-                    iconBadge.setImageDrawable(NowBarIcons.bolt(Color.parseColor("#0A84FF")))
+                    val realIcon = getCachedAppIcon(card.packageName)
+                    if (realIcon != null) {
+                        val iconSize = dp(if (isExpanded) 42 else if (isSlimMini) 22 else 30)
+                        artView.layoutParams = (artView.layoutParams as LinearLayout.LayoutParams).apply {
+                            width = iconSize
+                            height = iconSize
+                            marginEnd = dp(if (isSlimMini) 6 else 10)
+                        }
+                        artView.setImageDrawable(realIcon)
+                        artView.visibility = View.VISIBLE
+                        iconBadge.visibility = View.GONE
+                    } else {
+                        artView.visibility = View.GONE
+                        iconBadge.visibility = View.VISIBLE
+                        iconBadge.setImageDrawable(NowBarIcons.bolt(Color.parseColor("#0A84FF")))
+                    }
                     container.background = createPillBackground(isExpanded, Color.parseColor("#FF14161D"))
                 }
 
