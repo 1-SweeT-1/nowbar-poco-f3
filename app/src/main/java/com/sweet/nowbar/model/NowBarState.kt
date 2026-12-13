@@ -84,6 +84,12 @@ object NowBarActions {
     const val ACTION_SETTINGS_CHANGED = "com.sweet.nowbar.ACTION_SETTINGS_CHANGED"
     const val ACTION_PING_DIAGNOSTICS = "com.sweet.nowbar.ACTION_PING_DIAGNOSTICS"
     const val ACTION_DIAGNOSTICS_REPLY = "com.sweet.nowbar.ACTION_DIAGNOSTICS_REPLY"
+    const val ACTION_TEST_CHARGING = "com.sweet.nowbar.ACTION_TEST_CHARGING"
+    const val ACTION_TEST_SYSTEM_EVENT = "com.sweet.nowbar.ACTION_TEST_SYSTEM_EVENT"
+    const val ACTION_TEST_CLEAR = "com.sweet.nowbar.ACTION_TEST_CLEAR"
+    const val EXTRA_TEST_LEVEL = "test_level"
+    const val EXTRA_TEST_FAST = "test_fast"
+    const val EXTRA_TEST_ICON = "test_icon"
     const val EXTRA_DIAGNOSTICS_TEXT = "diagnostics_text"
 
     const val EXTRA_TITLE = "title"

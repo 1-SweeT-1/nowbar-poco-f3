@@ -680,6 +680,18 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         if (removed) onCardsChanged?.invoke()
     }
 
+    // Removes every card matching pred in one pass (one render, one onCardsChanged). Returns how many were removed.
+    fun removeCardsWhere(pred: (NowBarCard) -> Boolean): Int {
+        val before = cards.size
+        cards.removeAll { pred(it) }
+        val removed = before - cards.size
+        if (removed == 0) return 0
+        if (currentIndex >= cards.size) currentIndex = 0
+        render()
+        onCardsChanged?.invoke()
+        return removed
+    }
+
     private var alwaysShowPill = false
 
     fun setAlwaysShowPill(enabled: Boolean) {

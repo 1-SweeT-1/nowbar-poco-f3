@@ -166,6 +166,7 @@ private var hideInDnd = false
     private var systemContext: Context? = null
     private var lastError: String = "none"
     private var lastShouldShow: Boolean = false
+    private var lastHideReason: String = "none"
     private val mainHandler by lazy(LazyThreadSafetyMode.NONE) { Handler(Looper.getMainLooper()) }
     private val smartPeekClearRunnable = Runnable { updateVisibility() }
     private val lockPrivacyPollRunnable = object : Runnable {
@@ -1077,6 +1078,10 @@ private var hideInDnd = false
             addAction(NowBarActions.ACTION_SETTINGS_CHANGED)
             addAction(NowBarActions.ACTION_TEST_FACE_ID)
             addAction(NowBarActions.ACTION_PING_DIAGNOSTICS)
+            addAction(NowBarActions.ACTION_CLEAR_ALL_LIVE)
+            addAction(NowBarActions.ACTION_TEST_CHARGING)
+            addAction(NowBarActions.ACTION_TEST_SYSTEM_EVENT)
+            addAction(NowBarActions.ACTION_TEST_CLEAR)
         }
 
         val receiver = object : BroadcastReceiver() {
@@ -1528,6 +1533,54 @@ private var hideInDnd = false
                         updateVisibility()
                     }
 
+                    NowBarActions.ACTION_CLEAR_ALL_LIVE -> {
+                        val n = view.removeCardsWhere { it.id.startsWith("live_") || it.id.startsWith("call_") }
+                        XposedBridge.log("NowBar/TEST: CLEAR_ALL_LIVE removed=$n")
+                    }
+
+                    NowBarActions.ACTION_TEST_CLEAR -> {
+                        mainHandler.removeCallbacks(chargingFullDismissRunnable)
+                        sysRuns.values.forEach { mainHandler.removeCallbacks(it) }
+                        sysRuns.clear()
+                        val n = view.removeCardsWhere { true }
+                        temporarilyHidden = false
+                        smartPeekUntilMs = 0L
+                        smartPopUntilMs = 0L
+                        lastChargingSig = ""
+                        updateVisibility()
+                        XposedBridge.log("NowBar/TEST: TEST_CLEAR removed=$n")
+                    }
+
+                    NowBarActions.ACTION_TEST_CHARGING -> {
+                        val pct = intent.getIntExtra(NowBarActions.EXTRA_TEST_LEVEL, 50).coerceIn(0, 100)
+                        val fast = intent.getBooleanExtra(NowBarActions.EXTRA_TEST_FAST, false)
+                        val cur = if (fast) 3000 else 1000
+                        temporarilyHidden = false
+                        view.updateCard(
+                            NowBarCard.Charging(
+                                level = pct,
+                                isCharging = true,
+                                isFastCharging = fast,
+                                statusText = if (pct >= 100) "Full" else if (fast) "Turbo" else "Charging",
+                                wattText = if (fast) "33.0W" else "5.0W",
+                                voltageText = "4.20V",
+                                currentMaText = "${cur}mA",
+                                tempText = "31.0\u00B0C",
+                                timeLeftText = if (pct < 100) "\u0628\u0627\u0642\u064A 45\u062F" else ""
+                            )
+                        )
+                        triggerSmartPeek()
+                        updateVisibility()
+                        XposedBridge.log("NowBar/TEST: TEST_CHARGING pct=$pct fast=$fast")
+                    }
+
+                    NowBarActions.ACTION_TEST_SYSTEM_EVENT -> {
+                        val t = intent.getStringExtra(NowBarActions.EXTRA_TITLE) ?: "Test event"
+                        val icon = intent.getStringExtra(NowBarActions.EXTRA_TEST_ICON) ?: "bt"
+                        showTransientSystemEvent("test_$icon", t, "", icon)
+                        XposedBridge.log("NowBar/TEST: TEST_SYSTEM_EVENT icon=$icon")
+                    }
+
                     NowBarActions.ACTION_TEST_FACE_ID -> {
                         val mode = intent.getStringExtra(NowBarActions.EXTRA_CMD) ?: "demo"
                         playCameraFaceIdDemo(mode)
@@ -1541,6 +1594,7 @@ private var hideInDnd = false
                             append("Overlay Attached: ${pillView != null}\n")
                             append("Cards Count: ${view.getCardCount()}\n")
                             append("Should Show: $lastShouldShow\n")
+                            append("Hide reason: $lastHideReason\n")
                             append("Keyguard: $isKeyguardShowing | Occluded: $isKeyguardOccluded\n")
                             append("Dozing: $isDozing | DozeAmt: $dozeAmount | DispState: $dispState\n")
                             append("ShadeState: $statusBarState | Expanded: $isCardExpanded\n")
@@ -1764,6 +1818,27 @@ private var hideInDnd = false
         val shouldShow = moduleEnabled && showCustomOverlay && !(hideInLandscape && isLandscape) &&
             (isRealLockScreen || allowAodPeek || isUnlockedStatusBar || isSmartUnlocked || isAlwaysIdlePill)
         lastShouldShow = shouldShow
+        lastHideReason = when {
+            shouldShow -> "visible"
+            !moduleEnabled -> "module disabled"
+            !showCustomOverlay -> "overlay disabled"
+            hideInLandscape && isLandscape -> "landscape"
+            view.getCardCount() == 0 && !isAlwaysIdlePill -> "no cards"
+            temporarilyHidden -> "dismissed (temporarilyHidden)"
+            anyShadeOpen -> "shade/QS open"
+            isKeyguardShowing && isAodOrOff -> "AOD or screen off on lock (only charging card allowed)"
+            isKeyguardShowing && isBouncerShowing -> "bouncer (PIN)"
+            isKeyguardShowing && isKeyguardOccluded -> "keyguard occluded"
+            isKeyguardShowing && hiddenForLockApp -> "app hidden on lock"
+            isKeyguardShowing -> "lock: other"
+            isAodOrOff -> "screen off or AOD"
+            hiddenForFg -> "hidden in foreground app"
+            hiddenForDnd -> "DND"
+            !showOnHome && !statusBarPill -> "home disabled (show_on_home and status_bar_pill both off)"
+            statusBarPill && !view.hasStatusBarOngoingCard() && SystemClock.elapsedRealtime() >= smartPeekUntilMs ->
+                "home: no ongoing card and peek expired"
+            else -> "home: other"
+        }
         val isSmartPop = !isKeyguardShowing && SystemClock.elapsedRealtime() < smartPopUntilMs
         view.setAodMode(allowAodPeek && !isRealLockScreen)
         view.setMiniMode(!isKeyguardShowing && !isCardExpanded)
