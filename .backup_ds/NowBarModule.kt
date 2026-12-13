@@ -846,7 +846,7 @@ class NowBarModule : IXposedHookLoadPackage {
             edgeRounding = prefs.getInt("edge_rounding", 100)
             maxWidthPct = prefs.getInt("max_width_pct", 100)
             maxTextLines = prefs.getInt("max_text_lines", 3)
-            showAsNotch = prefs.getBoolean("show_as_notch", false)
+            showAsNotch = true
             quickAnim = prefs.getBoolean("quick_anim", false)
             autoColor = prefs.getBoolean("auto_color", true)
             autoExpand = prefs.getBoolean("auto_expand", false)
@@ -1378,7 +1378,7 @@ class NowBarModule : IXposedHookLoadPackage {
                         edgeRounding = intent.getIntExtra(NowBarActions.EXTRA_EDGE_ROUNDING, edgeRounding)
                         maxWidthPct = intent.getIntExtra(NowBarActions.EXTRA_MAX_WIDTH_PCT, maxWidthPct)
                         maxTextLines = intent.getIntExtra(NowBarActions.EXTRA_MAX_TEXT_LINES, maxTextLines)
-                        showAsNotch = intent.getBooleanExtra(NowBarActions.EXTRA_SHOW_AS_NOTCH, showAsNotch)
+                        showAsNotch = true
                         quickAnim = intent.getBooleanExtra(NowBarActions.EXTRA_QUICK_ANIM, quickAnim)
                         autoColor = intent.getBooleanExtra(NowBarActions.EXTRA_AUTO_COLOR, autoColor)
                         autoExpand = intent.getBooleanExtra(NowBarActions.EXTRA_AUTO_EXPAND, autoExpand)

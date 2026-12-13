@@ -737,7 +737,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
 
     fun setMiniMode(mini: Boolean) {
         if (miniMode != mini) {
-            miniMode = mini
+            miniMode = true
             render()
         }
     }
@@ -752,14 +752,14 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
 
     fun setPillTheme(theme: Int) {
         if (pillTheme != theme) {
-            pillTheme = theme
+            pillTheme = 0
             render()
         }
     }
 
     fun setUseMonetAccent(enabled: Boolean) {
         if (useMonetAccent != enabled) {
-            useMonetAccent = enabled
+            useMonetAccent = false
             render()
         }
     }
@@ -885,9 +885,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         edgeRoundingPct = newEdge
         maxWidthPct = newWidth
         expandedInfoText.maxLines = newLines
-        showAsNotch = notch
+        showAsNotch = true
         quickAnim = quick
-        autoColor = autoCol
+        autoColor = false
         render()
     }
 
