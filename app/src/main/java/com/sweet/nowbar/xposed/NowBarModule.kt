@@ -1058,7 +1058,7 @@ private var hideInDnd = false
     }
 
     private fun registerReceivers(context: Context) {
-        val filter = IntentFilter().apply {
+        val sysFilter = IntentFilter().apply {
             addAction(Intent.ACTION_BATTERY_CHANGED)
             addAction(Intent.ACTION_SCREEN_ON)
             addAction(Intent.ACTION_SCREEN_OFF)
@@ -1070,6 +1070,9 @@ private var hideInDnd = false
             addAction(Intent.ACTION_BATTERY_LOW)
             addAction(BluetoothDevice.ACTION_ACL_CONNECTED)
             addAction(BluetoothDevice.ACTION_ACL_DISCONNECTED)
+        }
+
+        val ipcFilter = IntentFilter().apply {
             addAction(NowBarActions.ACTION_MEDIA_UPDATE)
             addAction(NowBarActions.ACTION_TIMER_UPDATE)
             addAction(NowBarActions.ACTION_CALL_UPDATE)
@@ -1084,10 +1087,11 @@ private var hideInDnd = false
             addAction(NowBarActions.ACTION_TEST_CLEAR)
         }
 
-        val receiver = object : BroadcastReceiver() {
+        val sysReceiver = object : BroadcastReceiver() {
             override fun onReceive(ctx: Context, intent: Intent) {
-                val view = pillView ?: return
-                when (intent.action) {
+                try {
+                    val view = pillView ?: return
+                    when (intent.action) {
                     Intent.ACTION_SCREEN_ON,
                     Intent.ACTION_SCREEN_OFF,
                     Intent.ACTION_USER_PRESENT -> {
@@ -1260,7 +1264,26 @@ private var hideInDnd = false
                             updateVisibility()
                         }
                     }
+                }
+                } catch (t: Throwable) {
+                    lastError = "sysReceiver: ${t.javaClass.simpleName}: ${t.message}"
+                    XposedBridge.log("NowBar: $lastError")
+                }
+            }
+        }
 
+        val ipcReceiver = object : BroadcastReceiver() {
+            override fun onReceive(ctx: Context, intent: Intent) {
+                try {
+                    val action = intent.action ?: return
+                    if (!moduleEnabled &&
+                        action != NowBarActions.ACTION_SETTINGS_CHANGED &&
+                        action != NowBarActions.ACTION_PING_DIAGNOSTICS
+                    ) {
+                        return
+                    }
+                    val view = pillView ?: return
+                    when (action) {
                     NowBarActions.ACTION_MEDIA_UPDATE -> {
                         val active = intent.getBooleanExtra(NowBarActions.EXTRA_ACTIVE, false)
                         if (!active) {
@@ -1605,17 +1628,44 @@ private var hideInDnd = false
                             append("Last Error: $lastError")
                         }
                         ctx.sendBroadcast(Intent(NowBarActions.ACTION_DIAGNOSTICS_REPLY).apply {
+                            setPackage("com.sweet.nowbar")
                             putExtra(NowBarActions.EXTRA_DIAGNOSTICS_TEXT, report)
                         })
                     }
                 }
+                } catch (t: Throwable) {
+                    lastError = "ipcReceiver: ${t.javaClass.simpleName}: ${t.message}"
+                    XposedBridge.log("NowBar: $lastError")
+                }
             }
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            context.registerReceiver(receiver, filter, Context.RECEIVER_EXPORTED)
-        } else {
-            context.registerReceiver(receiver, filter)
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(sysReceiver, sysFilter, Context.RECEIVER_EXPORTED)
+            } else {
+                context.registerReceiver(sysReceiver, sysFilter)
+            }
+        } catch (t: Throwable) {
+            lastError = "registerSysReceiver: ${t.javaClass.simpleName}: ${t.message}"
+            XposedBridge.log("NowBar: $lastError")
+        }
+
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                context.registerReceiver(
+                    ipcReceiver,
+                    ipcFilter,
+                    NowBarActions.PERMISSION_INTERNAL_IPC,
+                    null,
+                    Context.RECEIVER_EXPORTED
+                )
+            } else {
+                context.registerReceiver(ipcReceiver, ipcFilter, NowBarActions.PERMISSION_INTERNAL_IPC, null)
+            }
+        } catch (t: Throwable) {
+            lastError = "registerIpcReceiver: ${t.javaClass.simpleName}: ${t.message}"
+            XposedBridge.log("NowBar: $lastError")
         }
     }
 

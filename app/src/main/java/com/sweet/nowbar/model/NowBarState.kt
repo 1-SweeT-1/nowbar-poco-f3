@@ -68,6 +68,7 @@ sealed class NowBarCard(val id: String) {
 }
 
 object NowBarActions {
+    const val PERMISSION_INTERNAL_IPC = "com.sweet.nowbar.permission.INTERNAL_IPC"
     const val ACTION_MEDIA_UPDATE = "com.sweet.nowbar.ACTION_MEDIA_UPDATE"
     const val ACTION_TIMER_UPDATE = "com.sweet.nowbar.ACTION_TIMER_UPDATE"
     const val ACTION_CALL_UPDATE = "com.sweet.nowbar.ACTION_CALL_UPDATE"
