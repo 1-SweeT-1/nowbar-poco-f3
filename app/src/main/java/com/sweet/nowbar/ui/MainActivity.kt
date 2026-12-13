@@ -302,35 +302,16 @@ class MainActivity : AppCompatActivity() {
         }
 
         val exportBtn = MaterialButton(this).apply {
-            text = "💾 حفظ نسخة الإعدادات"
+            text = "💾 حفظ الإعدادات (اختر المكان)"
             setOnClickListener {
-                runCatching {
-                    val dir = java.io.File(getExternalFilesDir(null), "NowBarBackup").apply { mkdirs() }
-                    val file = java.io.File(dir, "backup.json")
-                    file.writeText(exportPrefsToJson(), Charsets.UTF_8)
-                    Toast.makeText(this@MainActivity, "تم حفظ النسخة بنجاح ✓", Toast.LENGTH_SHORT).show()
-                }.onFailure {
-                    Toast.makeText(this@MainActivity, "فشل الحفظ: ${it.message}", Toast.LENGTH_LONG).show()
-                }
+                exportSettingsLauncher.launch("nowbar_backup.json")
             }
         }
 
         val importBtn = MaterialButton(this).apply {
-            text = "♻️ استرجاع النسخة"
+            text = "♻️ استرجاع النسخة (اختر الملف)"
             setOnClickListener {
-                runCatching {
-                    val file = java.io.File(java.io.File(getExternalFilesDir(null), "NowBarBackup"), "backup.json")
-                    if (!file.exists()) {
-                        Toast.makeText(this@MainActivity, "لا توجد نسخة محفوظة بعد", Toast.LENGTH_SHORT).show()
-                        return@setOnClickListener
-                    }
-                    importPrefsFromJson(file.readText(Charsets.UTF_8))
-                    pushSettings()
-                    recreate()
-                    Toast.makeText(this@MainActivity, "تم استرجاع الإعدادات ✓", Toast.LENGTH_SHORT).show()
-                }.onFailure {
-                    Toast.makeText(this@MainActivity, "فشل الاسترجاع: ${it.message}", Toast.LENGTH_LONG).show()
-                }
+                importSettingsLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
             }
         }
 
@@ -554,8 +535,8 @@ class MainActivity : AppCompatActivity() {
             tabBar.addView(tv, LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
         }
 
-        val autoDismissReplySwitch = makeSwitch("إخفاء الإشعار تلقائياً بعد إرسال الرد", "auto_dismiss_reply", true)
-        val smartPrivacySwitch = makeSwitch("الخصوصية الذكية (إخفاء نص التطبيقات المخفية دائماً)", "smart_privacy", false)
+        val autoDismissReplySwitch = makeSwitch("إخفاء الإشعار بعد الرد", "auto_dismiss_reply", true)
+        val smartPrivacySwitch = makeSwitch("الخصوصية الذكية للتطبيقات", "smart_privacy", false)
         val lockIconModeNames = arrayOf("فوق عند الكاميرا فقط", "داخل الكارت فقط", "فوق الكاميرا + داخل الكارت")
         val lockIconModeBtn = MaterialButton(this).apply {
             val cur = prefs.getInt("lock_icon_mode", 0).coerceIn(0, 2)
@@ -606,13 +587,13 @@ class MainActivity : AppCompatActivity() {
                 pushSettings()
             }
         }
-        val syncRomPrivacySwitch = makeSwitch("مزامنة خصوصية شاشة القفل مع إعدادات الروم", "sync_rom_privacy", true)
-        val quickAnimSwitch = makeSwitch("أنيميشن سريع (Quick Animations)", "quick_anim", false)
-        val glowBorderSwitch = makeSwitch("حواف مضيئة ديناميكية (Glow Border)", "glow_border", true)
-        val autoExpandSwitch = makeSwitch("توسيع تلقائي للإشعار الجديد (Auto Expand)", "auto_expand", false)
-        val hideInFgSwitch = makeSwitch("إخفاء داخل التطبيق نفسه (Hide in Foreground)", "hide_in_fg", false)
-        val ignoreDndSwitch = makeSwitch("تجاهل في وضع عدم الإزعاج (DND)", "hide_in_dnd", false)
-        val ignoreNonRemSwitch = makeSwitch("تجاهل الإشعارات الثابتة (عدا المكالمات/الموسيقى)", "ignore_non_removable", false)
+        val syncRomPrivacySwitch = makeSwitch("مزامنة خصوصية الروم", "sync_rom_privacy", true)
+        val quickAnimSwitch = makeSwitch("أنيميشن سريع", "quick_anim", false)
+        val glowBorderSwitch = makeSwitch("حواف مضيئة (Glow)", "glow_border", true)
+        val autoExpandSwitch = makeSwitch("توسيع تلقائي للإشعار", "auto_expand", false)
+        val hideInFgSwitch = makeSwitch("إخفاء داخل التطبيق نفسه", "hide_in_fg", false)
+        val ignoreDndSwitch = makeSwitch("إخفاء في عدم الإزعاج (DND)", "hide_in_dnd", false)
+        val ignoreNonRemSwitch = makeSwitch("تجاهل الإشعارات الثابتة", "ignore_non_removable", false)
         var updateSysSubState: ((Boolean) -> Unit)? = null
         val systemEventsSwitch = makeSwitch("أحداث النظام (الكل)", "system_events", true) { enabled ->
             updateSysSubState?.invoke(enabled)
@@ -648,9 +629,9 @@ class MainActivity : AppCompatActivity() {
         tabGeneral.addView(ignoreNonRemSwitch)
         tabGeneral.addView(autoExpandSwitch)
         tabGeneral.addView(makeSection("متى تظهر الكبسولة"))
-        val alwaysShowPillSwitch = makeSwitch("إبقاء الكبسولة ظاهرة دائماً (Show Always)", "always_show_pill", false)
-        val hideInLandscapeSwitch = makeSwitch("إخفاء في الوضع الأفقي (Hide in Landscape)", "hide_in_landscape", true)
-        val hideOnShadeSwitch = makeSwitch("إخفاء الكبسولة عند سحب ستارة الإشعارات (Notification panel)", "hide_on_shade", true)
+        val alwaysShowPillSwitch = makeSwitch("إبقاء الكبسولة ظاهرة دائمًا", "always_show_pill", false)
+        val hideInLandscapeSwitch = makeSwitch("إخفاء في الوضع الأفقي", "hide_in_landscape", true)
+        val hideOnShadeSwitch = makeSwitch("إخفاء عند سحب الستارة", "hide_on_shade", true)
         tabGeneral.addView(statusBarPillSwitch)
         tabGeneral.addView(alwaysShowPillSwitch)
         tabGeneral.addView(hideInLandscapeSwitch)
@@ -658,19 +639,32 @@ class MainActivity : AppCompatActivity() {
         tabGeneral.addView(ignoreDndSwitch)
         tabGeneral.addView(hideOnShadeSwitch)
         tabGeneral.addView(makeSection("اللمس والاهتزاز"))
-        val invertTapSwitch = makeSwitch("عكس اللمسة (ضغطة لفتح التطبيق / مطوّلة للتوسيع)", "invert_tap_actions", false)
-        val collapseOutsideSwitch = makeSwitch("إغلاق الكبسولة عند اللمس خارجها", "collapse_on_outside", true)
-        val pillHapticsSwitch = makeSwitch("اهتزاز الكبسولة عند اللمس والسحب (Haptics)", "pill_haptics", true)
+        val invertTapSwitch = makeSwitch("عكس اللمسة (فتح / توسيع)", "invert_tap_actions", false)
+        val collapseOutsideSwitch = makeSwitch("إغلاق عند اللمس بالخارج", "collapse_on_outside", true)
+        val pillHapticsSwitch = makeSwitch("اللمس والاهتزاز (Haptics)", "pill_haptics", true)
         tabGeneral.addView(invertTapSwitch)
         tabGeneral.addView(collapseOutsideSwitch)
         tabGeneral.addView(pillHapticsSwitch)
 
-        tabPosition.addView(makeSection("كبسولة شريط الحالة والأبعاد"))
-        tabPosition.addView(miniSizeBtn)
-        val setOffsetX = makeIntSlider(tabPosition, "الموضع الأفقي (X)", "home_offset_x", -60, 60, 0, "dp")
-        val setOffsetY = makeIntSlider(tabPosition, "الموضع الرأسي (Y)", "home_offset_y", -15, 40, 0, "dp")
-        makeIntSlider(tabPosition, "تدوير الحواف (Edge Rounding)", "edge_rounding", 20, 100, 100, "%")
-        makeIntSlider(tabPosition, "عرض الكارت الموسّع", "max_width_pct", 70, 100, 100, "%")
+        tabPosition.addView(makeSection("الموضع والمقاس"))
+        val posSlidersBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = android.view.View.GONE
+        }
+        val togglePosBtn = MaterialButton(this).apply {
+            text = "📐 تعديل الموضع والمقاس (X/Y/Scale)  ⌄"
+            setOnClickListener {
+                val show = posSlidersBox.visibility != android.view.View.VISIBLE
+                posSlidersBox.visibility = if (show) android.view.View.VISIBLE else android.view.View.GONE
+                text = if (show) "📐 إخفاء إعدادات الموضع والمقاس  ⌃" else "📐 تعديل الموضع والمقاس (X/Y/Scale)  ⌄"
+            }
+        }
+        tabPosition.addView(togglePosBtn)
+        posSlidersBox.addView(miniSizeBtn)
+        val setOffsetX = makeIntSlider(posSlidersBox, "الموضع الأفقي (X)", "home_offset_x", -60, 60, 0, "dp")
+        val setOffsetY = makeIntSlider(posSlidersBox, "الموضع الرأسي (Y)", "home_offset_y", -15, 40, 0, "dp")
+        makeIntSlider(posSlidersBox, "تدوير الحواف", "edge_rounding", 20, 100, 100, "%")
+        makeIntSlider(posSlidersBox, "عرض الكارت الموسّع", "max_width_pct", 70, 100, 100, "%")
         val scaleRow = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             tag = "ios_slider_row"
@@ -743,7 +737,8 @@ class MainActivity : AppCompatActivity() {
         }
         scaleRow.addView(scaleTopRow)
         scaleRow.addView(scaleCtrlRow)
-        tabPosition.addView(scaleRow)
+        posSlidersBox.addView(scaleRow)
+        tabPosition.addView(posSlidersBox)
         val posPreviewSwitch = makeSwitch("إظهار الكبسولة كـ Preview لضبط المكان", "always_show_pill", false)
         tabPosition.addView(posPreviewSwitch)
         val resetCamPosBtn = MaterialButton(this).apply {
@@ -915,84 +910,59 @@ class MainActivity : AppCompatActivity() {
         }
         backBtn.setOnClickListener { showHub() }
 
-        val hubItems = listOf(
-            Triple("الأساسي والخصوصية", "التشغيل، الصلاحيات، وقواعد الظهور", Pair("🏠", "#0A84FF")),
-            Triple("الشكل والأحداث", "الموضع، الثيم، الأنيميشن، وأحداث النظام", Pair("🎨", "#34C759")),
-            Triple("النظام والنسخ", "حفظ واسترجاع الإعدادات وإعادة التشغيل", Pair("⚙", "#FF9500"))
-        )
+        val segLabels = arrayOf("🏠 الأساسي", "🎨 الشكل والأحداث", "⚙ النظام والنسخ")
         val tabGroups = listOf(
             listOf(tabGeneral),
             listOf(tabPosition, tabAppearance, tabSystemEvents),
             listOf(tabDiag)
         )
-        hubItems.forEachIndexed { idx, item ->
-            if (idx > 0) {
-                hubCard.addView(android.view.View(this).apply {
-                    setBackgroundColor(Color.parseColor("#2C2C2E"))
-                    layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1)
-                })
+        val segButtons = mutableListOf<TextView>()
+        val segBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#161922"))
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), Color.parseColor("#2A2F3D"))
             }
-            val badge = TextView(this).apply {
-                text = item.third.first
-                textSize = 16f
+            layoutParams = LinearLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(12) }
+        }
+        fun selectSegTab(activeIdx: Int) {
+            segButtons.forEachIndexed { j, btn ->
+                val on = j == activeIdx
+                btn.setTextColor(if (on) Color.WHITE else Color.parseColor("#8E8E93"))
+                btn.background = if (on) GradientDrawable().apply {
+                    setColor(Color.parseColor("#0A84FF"))
+                    cornerRadius = dp(10).toFloat()
+                } else null
+            }
+            val showSet = tabGroups[activeIdx]
+            tabs.forEach { v -> v.visibility = if (v in showSet) android.view.View.VISIBLE else android.view.View.GONE }
+            mainScroll?.scrollTo(0, 0)
+        }
+        segLabels.forEachIndexed { idx, label ->
+            val btn = TextView(this).apply {
+                text = label
+                textSize = 11.5f
                 gravity = android.view.Gravity.CENTER
                 tag = "ios_keep_color"
-                setTextColor(Color.WHITE)
-                background = GradientDrawable().apply {
-                    setColor(Color.parseColor(item.third.second))
-                    cornerRadius = dp(9).toFloat()
-                }
-                layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+                setPadding(dp(4), dp(9), dp(4), dp(9))
+                layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                setOnClickListener { selectSegTab(idx) }
             }
-            val col = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    marginStart = dp(12)
-                    marginEnd = dp(8)
-                }
-                addView(TextView(this@MainActivity).apply {
-                    text = item.first
-                    textSize = 15.5f
-                    tag = "ios_keep_color"
-                    setTextColor(Color.parseColor("#F5F5F7"))
-                    typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
-                })
-                addView(TextView(this@MainActivity).apply {
-                    text = item.second
-                    textSize = 12f
-                    tag = "ios_keep_color"
-                    setTextColor(Color.parseColor("#8E8E93"))
-                })
-            }
-            val chev = TextView(this).apply {
-                text = "‹"
-                textSize = 22f
-                tag = "ios_keep_color"
-                setTextColor(Color.parseColor("#636366"))
-            }
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
-                setPadding(0, dp(12), 0, dp(12))
-                addView(badge)
-                addView(col)
-                addView(chev)
-                setOnClickListener {
-                    hubHeader.visibility = android.view.View.GONE
-                    hubCard.visibility = android.view.View.GONE
-                    subNavBar.visibility = android.view.View.VISIBLE
-                    subTitleView.text = item.first
-                    val showSet = tabGroups[idx]
-                    tabs.forEach { v -> v.visibility = if (v in showSet) android.view.View.VISIBLE else android.view.View.GONE }
-                    backToHub = { showHub() }
-                    mainScroll?.scrollTo(0, 0)
-                }
-            }
-            hubCard.addView(row)
+            segButtons.add(btn)
+            segBar.addView(btn)
         }
-
-        tabs.forEach { it.visibility = android.view.View.GONE }
+        hubCard.visibility = android.view.View.GONE
+        subNavBar.visibility = android.view.View.GONE
+        backToHub = null
+        selectSegTab(0)
         root.addView(hubHeader)
+        root.addView(segBar)
         root.addView(subNavBar)
         root.addView(hubCard)
         root.addView(tabGeneral)

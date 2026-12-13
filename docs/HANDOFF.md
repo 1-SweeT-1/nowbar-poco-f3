@@ -5,7 +5,8 @@
 - App UI (`MainActivity.kt`) reorganized into **3 clean daily-driver tabs**:
   1. **`الأساسي والخصوصية`**: module toggle, notification listener, allowed apps, privacy, display rules, touch/haptics.
   2. **`الشكل والأحداث`**: position & size (with **Preview toggle** to align even when hidden; removed accidental drag-lock switch), **4 app themes** (`AMOLED أسود`, `داكن أزرق`, `أخضر زمردي`, `رمادي زجاجي`), animation/spring settings (dead `themeBtn` removed), system events & Face ID with inline `▶` preview buttons.
-  3. **`النظام والنسخ`**: compact status line, 1-tap Save/Restore backup (`getExternalFilesDir(null)/NowBarBackup/backup.json`), SystemUI restart, and Reset with `AlertDialog` confirmation (cluttered Diagnostics/Test Lab/JSON picker removed).
+  3. **`النظام والنسخ`**: compact status line, native file-picker Save/Restore backup (`exportSettingsLauncher` / `importSettingsLauncher` so the user picks any folder), SystemUI restart, and Reset with `AlertDialog` confirmation.
+- Direct **iOS 3-tab segmented bar** right under `SweeT Lock` (replaced the old Hub + `‹ رجوع` navigation), with shortened 1-line switch labels and **collapsible Position sliders** (`📐 تعديل الموضع والمقاس (X/Y/Scale)`).
 - Header cleaned to **`SweeT Lock`** (removed `"Dynamic Island & Face ID • Poco F3"` subtitle).
 - Code cleanup & polish:
   - Deleted unused `MorphIslandView.kt`.
