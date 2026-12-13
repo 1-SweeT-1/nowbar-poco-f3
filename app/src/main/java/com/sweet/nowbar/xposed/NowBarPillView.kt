@@ -645,16 +645,25 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             render()
             return
         }
-        val fadeOutMs = (130L * romAnimScale).toLong().coerceIn(40L, 260L)
-        val fadeInMs = (160L * romAnimScale).toLong().coerceIn(40L, 320L)
+        val outMs = (210L * romAnimScale).toLong().coerceIn(90L, 320L)
+        val inMs = (330L * romAnimScale).toLong().coerceIn(140L, 480L)
+        pivotX = (width / 2f).coerceAtLeast(dp(60).toFloat())
+        pivotY = 0f
         if (!allowed) {
             animate().cancel()
             animate()
                 .alpha(0f)
-                .setDuration(fadeOutMs)
+                .scaleX(0.22f)
+                .scaleY(0.52f)
+                .translationY(-dp(4).toFloat())
+                .setDuration(outMs)
+                .setInterpolator(android.view.animation.AccelerateInterpolator(1.4f))
                 .withEndAction {
                     if (!allowedVisible) {
                         alpha = 1f
+                        scaleX = 1f
+                        scaleY = 1f
+                        translationY = 0f
                         render()
                     }
                 }
@@ -662,8 +671,22 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         } else {
             animate().cancel()
             alpha = 0f
+            scaleX = 0.22f
+            scaleY = 0.52f
+            translationY = -dp(4).toFloat()
             render()
-            animate().alpha(1f).setDuration(fadeInMs).start()
+            post {
+                pivotX = (width / 2f).coerceAtLeast(dp(60).toFloat())
+                pivotY = 0f
+                animate()
+                    .alpha(1f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .translationY(0f)
+                    .setDuration(inMs)
+                    .setInterpolator(OvershootInterpolator(1.22f))
+                    .start()
+            }
         }
     }
 
@@ -946,8 +969,8 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         val bounceT = 0.5f + (springBouncePct / 100f) * 1.35f
         container.pivotX = (container.width / 2f).coerceAtLeast(1f)
         container.pivotY = 0f
-        container.scaleX = if (expanding) 0.93f else 1.03f
-        container.scaleY = if (expanding) 0.90f else 1.03f
+        container.scaleX = if (expanding) 0.86f else 1.05f
+        container.scaleY = if (expanding) 0.84f else 1.04f
         container.animate()
             .scaleX(1f)
             .scaleY(1f)
@@ -1123,8 +1146,10 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         visibility = View.VISIBLE
         if (wasHidden) {
             container.alpha = 0f
-            container.translationY = dp(14).toFloat()
-            container.scaleX = 0.92f
+            container.pivotX = (container.width / 2f).coerceAtLeast(dp(60).toFloat())
+            container.pivotY = 0f
+            container.translationY = -dp(3).toFloat()
+            container.scaleX = 0.72f
             container.scaleY = 0.92f
             container.animate()
                 .alpha(1f)
