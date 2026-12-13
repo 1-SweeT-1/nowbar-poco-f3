@@ -1251,6 +1251,26 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         render()
         if (expanding) {
             val scale = SpringTokens.durationScale(romAnimScale, animSpeedPct, isPowerSaveMode)
+            if (scale > 0f) {
+                // #1 Dynamic Menu decoupled axis reveal: width leads height slightly.
+                runCatching {
+                    container.scaleX = 0.90f
+                    container.scaleY = 0.86f
+                    val widthDur = (195L * scale).toLong().coerceAtLeast(1L)
+                    val heightDur = (255L * scale).toLong().coerceAtLeast(1L)
+                    val sxAnim = android.animation.ObjectAnimator.ofFloat(container, View.SCALE_X, 0.90f, 1f).apply {
+                        duration = widthDur
+                        interpolator = SpringTokens.EASE_WIDTH_LEAD
+                    }
+                    val syAnim = android.animation.ObjectAnimator.ofFloat(container, View.SCALE_Y, 0.86f, 1f).apply {
+                        duration = heightDur
+                        startDelay = (22L * scale).toLong()
+                        interpolator = SpringTokens.EASE_HEIGHT_TRAIL
+                    }
+                    sxAnim.start()
+                    syAnim.start()
+                }
+            }
             val ctrlDur = (210L * scale).toLong().coerceAtLeast(0L)
             controlsRow.animate().cancel()
             controlsRow.translationY = dp(8).toFloat()
@@ -1261,6 +1281,36 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 .setInterpolator(SpringTokens.EASE_OUT)
                 .start()
         }
+    }
+
+    private fun setOdometerText(tv: TextView, newText: String) {
+        if (tv.text?.toString() == newText) return
+        val scale = SpringTokens.durationScale(romAnimScale, animSpeedPct, isPowerSaveMode)
+        if (scale <= 0f || tv.visibility != View.VISIBLE || tv.width == 0) {
+            tv.text = newText
+            return
+        }
+        runCatching {
+            val dur = (110L * scale).toLong().coerceAtLeast(1L)
+            val shift = dp(6).toFloat()
+            tv.animate().cancel()
+            tv.animate()
+                .translationY(-shift)
+                .alpha(0f)
+                .setDuration(dur)
+                .setInterpolator(SpringTokens.EASE_ACCEL_OUT)
+                .withEndAction {
+                    tv.text = newText
+                    tv.translationY = shift
+                    tv.animate()
+                        .translationY(0f)
+                        .alpha(1f)
+                        .setDuration((160L * scale).toLong().coerceAtLeast(1L))
+                        .setInterpolator(SpringTokens.EASE_OUT)
+                        .start()
+                }
+                .start()
+        }.onFailure { tv.text = newText }
     }
 
     fun closeReplyBox() {
@@ -1788,7 +1838,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 expandedInfoText.visibility = View.GONE
                 mediaProgressRow.visibility = View.GONE
                 container.background = createPillBackground(isExpanded, Color.parseColor("#FF241B12"))
-                compactTitle.text = card.remainingText.ifBlank { "00:00" }
+                setOdometerText(compactTitle, card.remainingText.ifBlank { "00:00" })
                 compactSub.text = card.label.ifBlank { "Timer" }
                 compactSub.visibility = if (isSlimMini) View.GONE else View.VISIBLE
                 buildOpenAppControl(card.packageName, "Open Clock")
@@ -1805,9 +1855,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                         width = dp(34)
                         height = dp(34)
                     }
-                    aodWattChip.text = card.wattText.ifBlank { "—" }
-                    aodVoltChip.text = card.voltageText.ifBlank { "—" }
-                    aodTempChip.text = card.tempText.ifBlank { "—" }
+                    setOdometerText(aodWattChip, card.wattText.ifBlank { "—" })
+                    setOdometerText(aodVoltChip, card.voltageText.ifBlank { "—" })
+                    setOdometerText(aodTempChip, card.tempText.ifBlank { "—" })
                     val tColor = Color.parseColor(if (isHot) "#FF453A" else "#FBBF24")
                     val tBg = Color.parseColor(if (isHot) "#1FFF453A" else "#14FBBF24")
                     val tStroke = Color.parseColor(if (isHot) "#8CFF453A" else "#61FBBF24")

@@ -1,7 +1,17 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.3.0`** on branch `main`
+- Release: **`v1.4.0`** on branch `main`
+- **DesignBookmark Motion + Companion App Polish (`v1.4.0`)**:
+  - **`SpringTokens.kt`**: added damped-spring constants (`WIDTH 320/26`, `HEIGHT 240/22`, `LEADING 520/34`, `TRAILING 140/18`, `DIGIT 280/22`, `TOGGLE 320/18`), `EASE_WIDTH_LEAD` / `EASE_HEIGHT_TRAIL`, and lightweight `SpringState` + `stepSpring(...)`.
+  - **`NowBarPillView.kt`**:
+    - `#1 Dynamic Menu` decoupled axis expansion (`scaleX` leads `scaleY` slightly on expand).
+    - `#3 Odometer` vertical roll transition (`setOdometerText`) on `aodWattChip`, `aodVoltChip`, `aodTempChip`, and Timer `compactTitle`.
+  - **`MainActivity.kt`**:
+    - `#2 Dual-Edge Stretch` floating pill indicator on the 3-tab segmented bar (`🏠 الأساسي` / `🎨 الشكل والأحداث` / `⚙ النظام والنسخ`) with explicit `TOP | LEFT` gravity for RTL safety.
+    - `#4 Toggle squash-stretch` subtle pulse on `MaterialSwitch` changes.
+    - `#5 Expand Card` staggered row reveal when opening an accordion group (capped at 8 children).
+    - Kept theme switcher inside **`🎨 الشكل والأحداث`** per user request (NOT moved to top header).
 - **`NowBarModule.kt` (`v1.3.0`)**:
   - **Bluetooth battery %**: `BluetoothDevice.ACTION_ACL_CONNECTED` now reads `getBatteryLevel()` via `runCatching` reflection and displays `"$name متصل · $bat%"` when in `0..100`.
   - **Dead code cleanup**: removed unused `cameraRingView` field, `cameraRingView = null`, `triggerCameraRingPulse()`, and all 6 call sites.

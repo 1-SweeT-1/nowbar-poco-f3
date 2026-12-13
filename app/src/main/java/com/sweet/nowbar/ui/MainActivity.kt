@@ -453,8 +453,18 @@ class MainActivity : AppCompatActivity() {
                 text = label
                 isChecked = prefs.getBoolean(key, defaultVal)
                 setPadding(0, 0, 0, dp(8))
-                setOnCheckedChangeListener { _, isChecked ->
-                onChanged?.invoke(isChecked)
+                setOnCheckedChangeListener { v, isChecked ->
+                    // #4 Toggle squash-stretch pulse
+                    v.animate().cancel()
+                    v.scaleX = 1.04f
+                    v.scaleY = 0.94f
+                    v.animate()
+                        .scaleX(1f)
+                        .scaleY(1f)
+                        .setDuration(190L)
+                        .setInterpolator(com.sweet.nowbar.xposed.SpringTokens.EASE_OUT)
+                        .start()
+                    onChanged?.invoke(isChecked)
                     prefs.edit().putBoolean(key, isChecked).apply()
                     pushSettings()
                 }
@@ -1052,27 +1062,100 @@ class MainActivity : AppCompatActivity() {
             listOf(tabDiag)
         )
         val segButtons = mutableListOf<TextView>()
-        val segBar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
+        val segContainer = android.widget.FrameLayout(this).apply {
             setPadding(dp(4), dp(4), dp(4), dp(4))
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#161922"))
-                cornerRadius = dp(14).toFloat()
-                setStroke(dp(1), Color.parseColor("#2A2F3D"))
+                setColor(pal.segBg)
+                cornerRadius = dp(15).toFloat()
+                setStroke(dp(1), pal.cardBorder)
             }
             layoutParams = LinearLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                 android.view.ViewGroup.LayoutParams.WRAP_CONTENT
             ).apply { bottomMargin = dp(12) }
         }
-        fun selectSegTab(activeIdx: Int) {
+        val segIndicator = android.view.View(this).apply {
+            background = GradientDrawable().apply {
+                setColor(pal.accent)
+                cornerRadius = dp(11).toFloat()
+            }
+            layoutParams = android.widget.FrameLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT).apply {
+                gravity = android.view.Gravity.TOP or android.view.Gravity.LEFT
+            }
+        }
+        val segBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+            )
+        }
+        segContainer.addView(segIndicator)
+        segContainer.addView(segBar)
+
+        val segLeft = com.sweet.nowbar.xposed.SpringTokens.SpringState(0f, com.sweet.nowbar.xposed.SpringTokens.LEADING_STIFFNESS, com.sweet.nowbar.xposed.SpringTokens.LEADING_DAMPING)
+        val segRight = com.sweet.nowbar.xposed.SpringTokens.SpringState(0f, com.sweet.nowbar.xposed.SpringTokens.TRAILING_STIFFNESS, com.sweet.nowbar.xposed.SpringTokens.TRAILING_DAMPING)
+        var segAnimRunning = false
+        var segLastNs = 0L
+        var currentSegIdx = 0
+
+        fun paintSegIndicator() {
+            val l = kotlin.math.min(segLeft.value, segRight.value)
+            val r = kotlin.math.max(segLeft.value, segRight.value)
+            val lp = segIndicator.layoutParams as android.widget.FrameLayout.LayoutParams
+            lp.width = (r - l).toInt().coerceAtLeast(dp(24))
+            segIndicator.layoutParams = lp
+            segIndicator.translationX = l
+        }
+
+        val segTick = object : Runnable {
+            override fun run() {
+                val now = System.nanoTime()
+                val dt = if (segLastNs == 0L) 0.016f else (now - segLastNs) / 1_000_000_000f
+                segLastNs = now
+                val a = com.sweet.nowbar.xposed.SpringTokens.stepSpring(segLeft, dt)
+                val b = com.sweet.nowbar.xposed.SpringTokens.stepSpring(segRight, dt)
+                paintSegIndicator()
+                if (a || b) {
+                    segIndicator.postOnAnimation(this)
+                } else {
+                    segAnimRunning = false
+                }
+            }
+        }
+
+        fun selectSegTab(activeIdx: Int, animate: Boolean = true) {
+            val prevBtn = segButtons.getOrNull(currentSegIdx)
+            val targetBtn = segButtons.getOrNull(activeIdx)
+            currentSegIdx = activeIdx
             segButtons.forEachIndexed { j, btn ->
                 val on = j == activeIdx
-                btn.setTextColor(if (on) Color.WHITE else Color.parseColor("#8E8E93"))
-                btn.background = if (on) GradientDrawable().apply {
-                    setColor(Color.parseColor("#0A84FF"))
-                    cornerRadius = dp(10).toFloat()
-                } else null
+                btn.setTextColor(if (on) Color.WHITE else pal.muted)
+                btn.background = null
+            }
+            if (targetBtn != null) {
+                targetBtn.post {
+                    val tl = targetBtn.left.toFloat()
+                    val tr = targetBtn.right.toFloat()
+                    if (!animate || prevBtn == null || segIndicator.width == 0) {
+                        segLeft.value = tl; segLeft.target = tl; segLeft.velocity = 0f
+                        segRight.value = tr; segRight.target = tr; segRight.velocity = 0f
+                        paintSegIndicator()
+                    } else {
+                        val movingRight = tl > prevBtn.left.toFloat()
+                        segLeft.stiffness = if (movingRight) com.sweet.nowbar.xposed.SpringTokens.TRAILING_STIFFNESS else com.sweet.nowbar.xposed.SpringTokens.LEADING_STIFFNESS
+                        segLeft.damping = if (movingRight) com.sweet.nowbar.xposed.SpringTokens.TRAILING_DAMPING else com.sweet.nowbar.xposed.SpringTokens.LEADING_DAMPING
+                        segRight.stiffness = if (movingRight) com.sweet.nowbar.xposed.SpringTokens.LEADING_STIFFNESS else com.sweet.nowbar.xposed.SpringTokens.TRAILING_STIFFNESS
+                        segRight.damping = if (movingRight) com.sweet.nowbar.xposed.SpringTokens.LEADING_DAMPING else com.sweet.nowbar.xposed.SpringTokens.TRAILING_DAMPING
+                        segLeft.target = tl
+                        segRight.target = tr
+                        if (!segAnimRunning) {
+                            segAnimRunning = true
+                            segLastNs = 0L
+                            segIndicator.postOnAnimation(segTick)
+                        }
+                    }
+                }
             }
             val showSet = tabGroups[activeIdx]
             tabs.forEach { v -> v.visibility = if (v in showSet) android.view.View.VISIBLE else android.view.View.GONE }
@@ -1088,31 +1171,18 @@ class MainActivity : AppCompatActivity() {
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
                 setPadding(dp(4), dp(9), dp(4), dp(9))
                 layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
-                setOnClickListener { selectSegTab(idx) }
+                setOnClickListener { selectSegTab(idx, animate = true) }
             }
             segButtons.add(btn)
             segBar.addView(btn)
-        }
-        segBar.background = GradientDrawable().apply {
-            setColor(pal.segBg)
-            cornerRadius = dp(15).toFloat()
-            setStroke(dp(1), pal.cardBorder)
         }
         hubCard.visibility = android.view.View.GONE
         subNavBar.visibility = android.view.View.GONE
         backToHub = null
         val savedTab = prefs.getInt("last_seg_tab", 0).coerceIn(0, segLabels.lastIndex)
-        selectSegTab(savedTab)
-        segButtons.forEachIndexed { j, btn ->
-            val on = j == savedTab
-            btn.setTextColor(if (on) Color.WHITE else pal.muted)
-            btn.background = if (on) GradientDrawable().apply {
-                setColor(pal.accent)
-                cornerRadius = dp(11).toFloat()
-            } else null
-        }
+        selectSegTab(savedTab, animate = false)
         root.addView(hubHeader)
-        root.addView(segBar)
+        root.addView(segContainer)
         root.addView(subNavBar)
         root.addView(hubCard)
         root.addView(tabGeneral)
@@ -1277,6 +1347,20 @@ class MainActivity : AppCompatActivity() {
                         chev.text = "⌃"
                         chev.setTextColor(pal.accent)
                         accCard.background = makeThemedCardBg(true)
+                        // #5 Expand card staggered row reveal
+                        for (i in 0 until body.childCount.coerceAtMost(8)) {
+                            val row = body.getChildAt(i)
+                            row.animate().cancel()
+                            row.alpha = 0f
+                            row.translationY = dp(8).toFloat()
+                            row.animate()
+                                .alpha(1f)
+                                .translationY(0f)
+                                .setStartDelay(i * 30L)
+                                .setDuration(210L)
+                                .setInterpolator(com.sweet.nowbar.xposed.SpringTokens.EASE_OUT)
+                                .start()
+                        }
                     }
                 }
                 accCard.addView(head)
