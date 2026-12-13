@@ -368,30 +368,84 @@ class MainActivity : AppCompatActivity() {
             suffix: String
         ) {
             val cur = prefs.getInt(key, defaultVal).coerceIn(minVal, maxVal)
-            val lbl = TextView(this).apply {
-                text = "$titlePrefix: $cur$suffix"
-                textSize = 13.5f
-                setPadding(0, dp(6), 0, dp(2))
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                tag = "ios_slider_row"
+                setPadding(0, dp(8), 0, dp(8))
             }
-            val bar = SeekBar(this).apply {
+            val topRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            val lbl = TextView(this).apply {
+                text = titlePrefix
+                textSize = 14f
+                setTextColor(Color.parseColor("#F5F5F7"))
+                layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val valLbl = TextView(this).apply {
+                text = "$cur$suffix"
+                textSize = 13.5f
+                tag = "ios_keep_color"
+                setTextColor(Color.parseColor("#0A84FF"))
+                typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+            }
+            topRow.addView(lbl)
+            topRow.addView(valLbl)
+
+            lateinit var bar: SeekBar
+            fun stepBtn(sym: String, delta: Int) = TextView(this).apply {
+                text = sym
+                textSize = 15f
+                gravity = android.view.Gravity.CENTER
+                tag = "ios_keep_color"
+                setTextColor(Color.parseColor("#0A84FF"))
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(Color.parseColor("#2C2C2E"))
+                    setStroke(dp(1), Color.parseColor("#3A3A3C"))
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28))
+                setOnClickListener {
+                    val np = (bar.progress + delta).coerceIn(0, maxVal - minVal)
+                    bar.progress = np
+                    val v = minVal + np
+                    valLbl.text = "$v$suffix"
+                    prefs.edit().putInt(key, v).apply()
+                    pushSettings()
+                }
+            }
+
+            bar = SeekBar(this).apply {
                 max = maxVal - minVal
                 progress = cur - minVal
+                layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp(6)
+                    marginEnd = dp(6)
+                }
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seekBar: SeekBar?, p: Int, fromUser: Boolean) {
                         val v = minVal + p
-                        lbl.text = "$titlePrefix: $v$suffix"
-                        if (fromUser) {
-                            prefs.edit().putInt(key, v).apply()
-                        }
+                        valLbl.text = "$v$suffix"
+                        if (fromUser) prefs.edit().putInt(key, v).apply()
                     }
                     override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-                    override fun onStopTrackingTouch(seekBar: SeekBar?) {
-                        pushSettings()
-                    }
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) { pushSettings() }
                 })
             }
-            container.addView(lbl)
-            container.addView(bar)
+
+            val ctrlRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, dp(6), 0, 0)
+                addView(stepBtn("-", -1))
+                addView(bar)
+                addView(stepBtn("+", 1))
+            }
+            row.addView(topRow)
+            row.addView(ctrlRow)
+            container.addView(row)
         }
 
         fun makeIosCard(): LinearLayout = LinearLayout(this).apply {
@@ -556,8 +610,8 @@ class MainActivity : AppCompatActivity() {
         makeIntSlider(tabPosition, "إزاحة رأسية لـ Face ID", "faceid_offset_y", 0, 80, 38, "dp")
 
         val edgeGlowSwitch = makeSwitch("توهّج الحافة الديناميكي (Edge Glow)", "edge_glow", true)
-tabAppearance.addView(edgeGlowSwitch)
         tabAppearance.addView(makeSection("المظهر والأنيميشن"))
+        tabAppearance.addView(edgeGlowSwitch)
         tabAppearance.addView(themeBtn)
         tabAppearance.addView(syncRomPrivacySwitch)
         tabAppearance.addView(quickAnimSwitch)
@@ -596,9 +650,146 @@ tabAppearance.addView(edgeGlowSwitch)
         tabDiag.addView(makeRow(restartSysUiBtn, resetBtn))
         tabDiag.addView(diagStatusView)
 
-        root.addView(title)
-        root.addView(subtitle)
-        root.addView(tabBar)
+        var mainScroll: ScrollView? = null
+        fun makePreviewBtn() = TextView(this).apply {
+            text = "▶"
+            textSize = 14f
+            gravity = android.view.Gravity.CENTER
+            tag = "ios_keep_color"
+            setTextColor(Color.parseColor("#0A84FF"))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#152A45"))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            setOnClickListener { testBtn.performClick() }
+        }
+
+        val titleCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            addView(title)
+            addView(subtitle)
+        }
+        val hubHeader = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            addView(titleCol)
+            addView(makePreviewBtn())
+        }
+
+        val subTitleView = TextView(this).apply {
+            textSize = 17f
+            gravity = android.view.Gravity.CENTER
+            tag = "ios_keep_color"
+            setTextColor(Color.WHITE)
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+            layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val hubCard = makeIosCard().apply { setPadding(dp(14), dp(4), dp(14), dp(4)) }
+        val backBtn = TextView(this).apply {
+            text = "‹ رجوع"
+            textSize = 15f
+            tag = "ios_keep_color"
+            setTextColor(Color.parseColor("#0A84FF"))
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+            setPadding(dp(4), dp(6), dp(8), dp(6))
+        }
+        val subNavBar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            visibility = android.view.View.GONE
+            setPadding(0, 0, 0, dp(12))
+            addView(backBtn)
+            addView(subTitleView)
+            addView(makePreviewBtn())
+        }
+
+        fun showHub() {
+            tabs.forEach { it.visibility = android.view.View.GONE }
+            subNavBar.visibility = android.view.View.GONE
+            hubHeader.visibility = android.view.View.VISIBLE
+            hubCard.visibility = android.view.View.VISIBLE
+            backToHub = null
+            mainScroll?.scrollTo(0, 0)
+        }
+        backBtn.setOnClickListener { showHub() }
+
+        val hubItems = listOf(
+            Triple("عام والإشعارات", "شاشة القفل، الصلاحيات، والتطبيقات", Pair("🔔", "#FF3B30")),
+            Triple("الموضع والحجم", "إحداثيات الكبسولة، التدوير، و Face ID", Pair("↔", "#34C759")),
+            Triple("المظهر والأنيميشن", "الحركة، التوهج، وقواعد التجاهل", Pair("✦", "#AF52DE")),
+            Triple("التشخيص والنسخ", "اختبارات حية، نسخ احتياطي، وإعادة تشغيل", Pair("⚡", "#0A84FF"))
+        )
+        hubItems.forEachIndexed { idx, item ->
+            if (idx > 0) {
+                hubCard.addView(android.view.View(this).apply {
+                    setBackgroundColor(Color.parseColor("#2C2C2E"))
+                    layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1)
+                })
+            }
+            val badge = TextView(this).apply {
+                text = item.third.first
+                textSize = 16f
+                gravity = android.view.Gravity.CENTER
+                tag = "ios_keep_color"
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor(item.third.second))
+                    cornerRadius = dp(9).toFloat()
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            }
+            val col = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginStart = dp(12)
+                    marginEnd = dp(8)
+                }
+                addView(TextView(this@MainActivity).apply {
+                    text = item.first
+                    textSize = 15.5f
+                    tag = "ios_keep_color"
+                    setTextColor(Color.parseColor("#F5F5F7"))
+                    typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+                })
+                addView(TextView(this@MainActivity).apply {
+                    text = item.second
+                    textSize = 12f
+                    tag = "ios_keep_color"
+                    setTextColor(Color.parseColor("#8E8E93"))
+                })
+            }
+            val chev = TextView(this).apply {
+                text = "‹"
+                textSize = 22f
+                tag = "ios_keep_color"
+                setTextColor(Color.parseColor("#636366"))
+            }
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, dp(12), 0, dp(12))
+                addView(badge)
+                addView(col)
+                addView(chev)
+                setOnClickListener {
+                    hubHeader.visibility = android.view.View.GONE
+                    hubCard.visibility = android.view.View.GONE
+                    subNavBar.visibility = android.view.View.VISIBLE
+                    subTitleView.text = item.first
+                    tabs.forEachIndexed { j, v -> v.visibility = if (j == idx) android.view.View.VISIBLE else android.view.View.GONE }
+                    backToHub = { showHub() }
+                    mainScroll?.scrollTo(0, 0)
+                }
+            }
+            hubCard.addView(row)
+        }
+
+        tabs.forEach { it.visibility = android.view.View.GONE }
+        root.addView(hubHeader)
+        root.addView(subNavBar)
+        root.addView(hubCard)
         root.addView(tabGeneral)
         root.addView(tabPosition)
         root.addView(tabAppearance)
@@ -616,12 +807,18 @@ tabAppearance.addView(edgeGlowSwitch)
         fun applyIosTheme(view: android.view.View) {
             when (view) {
                 is MaterialSwitch -> {
+                    view.layoutParams = LinearLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                    )
+                    view.gravity = android.view.Gravity.CENTER_VERTICAL
+                    view.textAlignment = android.view.View.TEXT_ALIGNMENT_VIEW_START
                     view.setTextColor(Color.parseColor("#F5F5F7"))
-                    view.textSize = 14f
+                    view.textSize = 14.5f
                     view.trackTintList = switchTrackColors
                     view.thumbTintList = thumbWhite
                     view.trackDecorationTintList = android.content.res.ColorStateList.valueOf(Color.TRANSPARENT)
-                    view.setPadding(0, dp(6), 0, dp(6))
+                    view.setPadding(0, dp(8), 0, dp(8))
                 }
                 is SeekBar -> {
                     view.progressTintList = android.content.res.ColorStateList.valueOf(iosBlue)
@@ -656,7 +853,7 @@ tabAppearance.addView(edgeGlowSwitch)
                 }
                 is TextView -> {
                     if (view !== title && view !== subtitle && view !== diagStatusView &&
-                        view.currentTextColor != Color.parseColor("#8E8E93") && !tabButtons.contains(view)) {
+                        view.currentTextColor != Color.parseColor("#8E8E93") && view.tag != "ios_keep_color" && !tabButtons.contains(view)) {
                         view.setTextColor(Color.parseColor("#E5E5EA"))
                     }
                 }
@@ -690,7 +887,7 @@ tabAppearance.addView(edgeGlowSwitch)
                 } else {
                     val c = ensureCard()
                     val prev = if (c.childCount > 0) c.getChildAt(c.childCount - 1) else null
-                    val needDiv = prev != null && child !is SeekBar && child !is MaterialButton && prev !is MaterialButton && !(prev is LinearLayout && child is LinearLayout)
+                    val isBtnRow = { v: android.view.View -> v is LinearLayout && v.tag != "ios_slider_row" }; val needDiv = prev != null && child !is SeekBar && child !is MaterialButton && prev !is MaterialButton && !(isBtnRow(prev) && isBtnRow(child))
                     if (needDiv) {
                         c.addView(android.view.View(this).apply {
                             setBackgroundColor(Color.parseColor("#2C2C2E"))
@@ -703,11 +900,12 @@ tabAppearance.addView(edgeGlowSwitch)
         }
         tabs.forEach { groupTabIntoIosCards(it); applyIosTheme(it) }
 
-        setContentView(ScrollView(this).apply {
+        mainScroll = ScrollView(this).apply {
             fitsSystemWindows = true
             setBackgroundColor(Color.BLACK)
             addView(root)
-        })
+        }
+        setContentView(mainScroll)
     }
 
     override fun onResume() {
@@ -904,6 +1102,14 @@ tabAppearance.addView(edgeGlowSwitch)
             }
         }
         editor.apply()
+    }
+
+    private var backToHub: (() -> Unit)? = null
+
+    @Suppress("DEPRECATION")
+    override fun onBackPressed() {
+        val b = backToHub
+        if (b != null) b() else super.onBackPressed()
     }
 
     private fun isNotificationServiceEnabled(): Boolean {
