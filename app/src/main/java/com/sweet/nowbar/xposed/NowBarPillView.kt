@@ -164,6 +164,52 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         visibility = View.GONE
     }
 
+    // AOD C2+C3 telemetry chips row (Watt / Volt / Temp) shown only above the charging pill in AOD mode.
+    private val aodWattChip = TextView(context).apply {
+        textSize = 11f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        fontFeatureSettings = "tnum"
+        setTextColor(Color.parseColor("#30D158"))
+        setPadding(dp(10), dp(4), dp(10), dp(4))
+        background = GradientDrawable().apply {
+            setColor(Color.parseColor("#1430D158"))
+            cornerRadius = dp(99).toFloat()
+            setStroke(dp(1), Color.parseColor("#6130D158"))
+        }
+    }
+    private val aodVoltChip = TextView(context).apply {
+        textSize = 11f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        fontFeatureSettings = "tnum"
+        setTextColor(Color.parseColor("#38BDF8"))
+        setPadding(dp(10), dp(4), dp(10), dp(4))
+        background = GradientDrawable().apply {
+            setColor(Color.parseColor("#1438BDF8"))
+            cornerRadius = dp(99).toFloat()
+            setStroke(dp(1), Color.parseColor("#6138BDF8"))
+        }
+    }
+    private val aodTempChip = TextView(context).apply {
+        textSize = 11f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        fontFeatureSettings = "tnum"
+        setTextColor(Color.parseColor("#FBBF24"))
+        setPadding(dp(10), dp(4), dp(10), dp(4))
+        background = GradientDrawable().apply {
+            setColor(Color.parseColor("#14FBBF24"))
+            cornerRadius = dp(99).toFloat()
+            setStroke(dp(1), Color.parseColor("#61FBBF24"))
+        }
+    }
+    private val aodMetricsRow = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER
+        visibility = View.GONE
+        addView(aodWattChip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) })
+        addView(aodVoltChip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginEnd = dp(6) })
+        addView(aodTempChip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+    }
+
     private val pillRow = LinearLayout(context).apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
@@ -602,6 +648,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         pillRow.addView(splitPill, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(6) })
         pillRow.addView(container, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         pillRow.addView(splitPill2, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginStart = dp(6) })
+        addView(aodMetricsRow, LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+            bottomMargin = dp(66)
+        })
         addView(pillRow, mainLp)
 
         setOnTouchListener { _, event ->
@@ -1383,6 +1432,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     private fun render() {
         if (!allowedVisible || (cards.isEmpty() && (!alwaysShowPill || isAodMode))) {
             waveformView.setPlaying(false)
+            aodMetricsRow.visibility = View.GONE
             visibility = View.GONE
             return
         }
@@ -1416,6 +1466,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             container.scaleY = 1f
         }
         val card = cards[currentIndex]
+        if (card !is NowBarCard.Charging || !isAodMode) {
+            aodMetricsRow.visibility = View.GONE
+        }
         if (card !is NowBarCard.Charging && cards.none { it is NowBarCard.Charging }) {
             wasChargingActive = false
         }
@@ -1700,7 +1753,34 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             is NowBarCard.Charging -> {
                 artView.visibility = View.GONE
                 iconBadge.visibility = View.VISIBLE
-                iconBadge.setImageDrawable(NowBarIcons.bolt())
+                val tempVal = Regex("""[\d.]+""").find(card.tempText)?.value?.toFloatOrNull() ?: 0f
+                val isHot = tempVal >= 40f
+                if (isAodMode) {
+                    iconBadge.setImageDrawable(createChargingRingDrawable(card.level, isHot))
+                    iconBadge.layoutParams = (iconBadge.layoutParams as LinearLayout.LayoutParams).apply {
+                        width = dp(34)
+                        height = dp(34)
+                    }
+                    aodWattChip.text = card.wattText.ifBlank { "—" }
+                    aodVoltChip.text = card.voltageText.ifBlank { "—" }
+                    aodTempChip.text = card.tempText.ifBlank { "—" }
+                    val tColor = Color.parseColor(if (isHot) "#FF453A" else "#FBBF24")
+                    val tBg = Color.parseColor(if (isHot) "#1FFF453A" else "#14FBBF24")
+                    val tStroke = Color.parseColor(if (isHot) "#8CFF453A" else "#61FBBF24")
+                    aodTempChip.setTextColor(tColor)
+                    (aodTempChip.background as? GradientDrawable)?.apply {
+                        setColor(tBg)
+                        setStroke(dp(1), tStroke)
+                    }
+                    aodMetricsRow.visibility = View.VISIBLE
+                } else {
+                    aodMetricsRow.visibility = View.GONE
+                    iconBadge.setImageDrawable(NowBarIcons.bolt())
+                    iconBadge.layoutParams = (iconBadge.layoutParams as LinearLayout.LayoutParams).apply {
+                        width = dp(24)
+                        height = dp(24)
+                    }
+                }
                 waveformView.setPlaying(false)
                 waveformView.visibility = View.GONE
                 quickPlayBtn.visibility = View.GONE
@@ -1711,13 +1791,21 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     setProgressSmooth(card.level * 10)
                     mediaTimeText.text = "${card.level}%"
                     mediaProgressRow.visibility = View.VISIBLE
+                } else if (isAodMode) {
+                    val ringStroke = Color.parseColor(if (isHot) "#73FF453A" else "#6630D158")
+                    container.background = GradientDrawable().apply {
+                        setColor(Color.BLACK)
+                        cornerRadius = radius
+                        setStroke(dp(1), ringStroke)
+                    }
+                    mediaProgressRow.visibility = View.GONE
                 } else {
                     container.background = createChargingProgressBackground(card.level, radius)
                     mediaProgressRow.visibility = View.GONE
                 }
                 val compactMetrics = listOf(card.wattText, card.timeLeftText).filter { it.isNotBlank() }.joinToString(" · ")
                 compactTitle.text = "${card.level}% ${card.statusText}"
-                compactSub.text = if (isExpanded) "تفاصيل الشحن" else compactMetrics.ifBlank { "Battery" }
+                compactSub.text = if (isExpanded) "تفاصيل الشحن" else if (isAodMode) card.timeLeftText.ifBlank { if (card.isFastCharging) "Fast Charge" else "Charging" } else compactMetrics.ifBlank { "Battery" }
                 compactSub.visibility = View.VISIBLE
 
                 val metricsLine = listOf(
@@ -2183,6 +2271,42 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             )
         } else {
             Color.parseColor("#FF1E2433")
+        }
+    }
+
+    private fun createChargingRingDrawable(level: Int, isHot: Boolean): Drawable {
+        val ringColor = Color.parseColor(if (isHot) "#FF453A" else "#30D158")
+        val trackColor = Color.parseColor("#24FFFFFF")
+        val bolt = NowBarIcons.bolt(ringColor)
+        return object : Drawable() {
+            private val pTrack = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeWidth = dp(2.4f.toInt()).coerceAtLeast(2).toFloat()
+                color = trackColor
+            }
+            private val pArc = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply {
+                style = android.graphics.Paint.Style.STROKE
+                strokeCap = android.graphics.Paint.Cap.ROUND
+                strokeWidth = dp(2.4f.toInt()).coerceAtLeast(2).toFloat()
+                color = ringColor
+            }
+            private val rect = android.graphics.RectF()
+            override fun draw(canvas: android.graphics.Canvas) {
+                try {
+                    val b = bounds
+                    val pad = pArc.strokeWidth
+                    rect.set(b.left + pad, b.top + pad, b.right - pad, b.bottom - pad)
+                    canvas.drawOval(rect, pTrack)
+                    val sweep = (level.coerceIn(0, 100) / 100f) * 360f
+                    canvas.drawArc(rect, -90f, sweep, false, pArc)
+                    val ins = (b.width() * 0.24f).toInt()
+                    bolt.setBounds(b.left + ins, b.top + ins, b.right - ins, b.bottom - ins)
+                    bolt.draw(canvas)
+                } catch (_: Throwable) {}
+            }
+            override fun setAlpha(alpha: Int) { pArc.alpha = alpha; bolt.alpha = alpha }
+            override fun setColorFilter(cf: android.graphics.ColorFilter?) { pArc.colorFilter = cf; bolt.colorFilter = cf }
+            override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT
         }
     }
 

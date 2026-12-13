@@ -1,7 +1,10 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.2.3`** on branch `main`
+- Release: **`v1.2.4`** on branch `main`
+- **`NowBarPillView.kt` (AOD Charging `C2+C3`)**:
+  - Added 3 color-coded AOD telemetry chips above the charging pill (`Watt` `#30D158`, `Volt` `#38BDF8`, `Temp` `#FBBF24` flipping automatically to `#FF453A` alert red at `>= 40°C`).
+  - Added `createChargingRingDrawable(level, isHot)` thin progress ring around the `⚡` bolt inside the pure `#000000` AMOLED AOD charging pill.
 - **`NowBarModule.kt`**:
   - Removed dead `if (shadeHooksMatched == 0)` guard so `NotificationShadeWindowControllerImpl.apply` actually hooks and hides the pill whenever QS/Notification Shade opens (and catches `bouncerShowing`).
   - Forced `lastLpY = Int.MIN_VALUE` + delayed `applyWindowPosition()` (`240ms`) on `onFocusRequested(false)` so the card always drops back down after sending a reply.
