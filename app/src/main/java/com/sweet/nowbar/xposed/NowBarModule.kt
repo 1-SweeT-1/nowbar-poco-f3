@@ -141,6 +141,7 @@ private var hideInDnd = false
     private var lastLpFlags = Int.MIN_VALUE
     private var wasChargingPlugged = false
     private var chargingOnAod = true
+    private var hideRomChargingAod = false
     private var lastChargingSig = ""
     private var lastChargingAodSig = ""
     private var lastIsAodScreen = false
@@ -615,7 +616,12 @@ private var hideInDnd = false
                 SafeHook.hookAllMethods(classLoader, kitvName, "switchIndication", object : XC_MethodHook() {
                     override fun beforeHookedMethod(param: MethodHookParam) {
                         val cs = param.args.firstOrNull { it is CharSequence } as? CharSequence ?: return
-                        handleIndicationText(cs.toString(), param, true)
+                        val indText = cs.toString()
+                        if (shouldHideRomChargingText(indText)) {
+                            param.result = null
+                            return
+                        }
+                        handleIndicationText(indText, param, true)
                     }
                 })
                 faceHooksMatched++
@@ -790,6 +796,7 @@ private var hideInDnd = false
             statusBarPill = prefs.getBoolean("status_bar_pill", true)
             aodPeek = prefs.getBoolean("aod_peek", false)
             chargingOnAod = prefs.getBoolean("charging_on_aod", true)
+            hideRomChargingAod = prefs.getBoolean("hide_rom_charging_aod", false)
             homeOffsetX = prefs.getInt("home_offset_x", 0)
             homeOffsetY = prefs.getInt("home_offset_y", 0)
             edgeRounding = prefs.getInt("edge_rounding", 100)
@@ -1362,6 +1369,7 @@ private var hideInDnd = false
                         statusBarPill = intent.getBooleanExtra(NowBarActions.EXTRA_STATUS_BAR_PILL, true)
                         aodPeek = intent.getBooleanExtra(NowBarActions.EXTRA_AOD_PEEK, false)
                         chargingOnAod = intent.getBooleanExtra("charging_on_aod", chargingOnAod)
+                        hideRomChargingAod = intent.getBooleanExtra("hide_rom_charging_aod", hideRomChargingAod)
                         homeOffsetX = intent.getIntExtra(NowBarActions.EXTRA_HOME_OFFSET_X, homeOffsetX)
                         homeOffsetY = intent.getIntExtra(NowBarActions.EXTRA_HOME_OFFSET_Y, homeOffsetY)
                         edgeRounding = intent.getIntExtra(NowBarActions.EXTRA_EDGE_ROUNDING, edgeRounding)
@@ -1424,6 +1432,7 @@ private var hideInDnd = false
                             .putBoolean("status_bar_pill", statusBarPill)
                             .putBoolean("aod_peek", aodPeek)
                             .putBoolean("charging_on_aod", chargingOnAod)
+                            .putBoolean("hide_rom_charging_aod", hideRomChargingAod)
                             .putInt("home_offset_x", homeOffsetX)
                             .putInt("home_offset_y", homeOffsetY)
                             .putInt("edge_rounding", edgeRounding)
@@ -1672,6 +1681,15 @@ private var hideInDnd = false
             )
         }.getOrDefault(1.0f)
         view.setRomAnimScale(animScale)
+    }
+
+    // Hides the ROM's own charging line on AOD, only while our charging card is actually visible.
+    private fun shouldHideRomChargingText(txt: String): Boolean {
+        if (!hideRomChargingAod || !chargingOnAod || !wasChargingPlugged) return false
+        if (!systemEvents || !sysChargingEvents || !lastIsAodScreen || !lastShouldShow) return false
+        val low = txt.lowercase()
+        return low.contains("charging") || low.contains("charged") || low.contains("full in") ||
+            low.contains("until full") || txt.contains("شحن")
     }
 
     private fun updateVisibility() {

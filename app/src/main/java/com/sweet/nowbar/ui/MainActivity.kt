@@ -584,6 +584,7 @@ class MainActivity : AppCompatActivity() {
         val sysBatEventsSwitch = makeSwitch("تنبيه البطارية المنخفضة", "sys_bat_events", true)
         val sysChargingEventsSwitch = makeSwitch("كارت الشحن السريع والبطارية", "sys_charging_events", true)
         val chargingOnAodSwitch = makeSwitch("إظهار كارت الشحن على شاشة AOD", "charging_on_aod", true)
+        val hideRomChargingAodSwitch = makeSwitch("إخفاء نص الشحن الأصلي على AOD (أثناء ظهور الكارت)", "hide_rom_charging_aod", false)
         val showCameraEventSwitch = makeSwitch("مؤشر استخدام الكاميرا في الشريط", "show_camera_event", true)
         val clearAllNowBtn = MaterialButton(this).apply {
             text = "🧹 مسح كل الكروت الحالية"
@@ -760,10 +761,11 @@ class MainActivity : AppCompatActivity() {
         tabSystemEvents.addView(sysBatEventsSwitch)
         tabSystemEvents.addView(sysChargingEventsSwitch)
         tabSystemEvents.addView(chargingOnAodSwitch)
+        tabSystemEvents.addView(hideRomChargingAodSwitch)
         tabSystemEvents.addView(showCameraEventSwitch)
         tabSystemEvents.addView(makeSection("مدة العرض"))
         makeIntSlider(tabSystemEvents, "مدة إشعارات النظام", "system_event_sec", 1, 8, 3, "ث")
-        val sysSubSwitches = listOf(sysBtEventsSwitch, sysRingerEventsSwitch, sysBatEventsSwitch, sysChargingEventsSwitch, chargingOnAodSwitch, showCameraEventSwitch)
+        val sysSubSwitches = listOf(sysBtEventsSwitch, sysRingerEventsSwitch, sysBatEventsSwitch, sysChargingEventsSwitch, chargingOnAodSwitch, hideRomChargingAodSwitch, showCameraEventSwitch)
         updateSysSubState = { enabled ->
             sysSubSwitches.forEach { sw ->
                 sw.isEnabled = enabled
@@ -1134,6 +1136,7 @@ class MainActivity : AppCompatActivity() {
             putExtra(NowBarActions.EXTRA_COLLAPSE_ON_OUTSIDE, prefs.getBoolean("collapse_on_outside", true))
             putExtra(NowBarActions.EXTRA_SYS_CHARGING_EVENTS, prefs.getBoolean("sys_charging_events", true))
             putExtra("charging_on_aod", prefs.getBoolean("charging_on_aod", true))
+            putExtra("hide_rom_charging_aod", prefs.getBoolean("hide_rom_charging_aod", false))
             putExtra(NowBarActions.EXTRA_SPLIT_PILL_ENABLED, prefs.getBoolean("split_pill_enabled", true))
             putExtra(NowBarActions.EXTRA_PILL_HAPTICS, prefs.getBoolean("pill_haptics", true))
             putExtra(NowBarActions.EXTRA_HOME_X, prefs.getInt("home_x", 0))
