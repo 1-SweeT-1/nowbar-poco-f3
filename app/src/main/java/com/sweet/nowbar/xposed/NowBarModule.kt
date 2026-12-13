@@ -146,7 +146,12 @@ private var hideInDnd = false
     private var lastChargingSig = ""
     private var lastChargingAodSig = ""
     private var lastIsAodScreen = false
-    private var lastAodDbg = ""
+    private var chargingFullDone = false
+    private val chargingFullDismissRunnable = Runnable {
+        chargingFullDone = true
+        pillView?.removeCard("charging")
+        updateVisibility()
+    }
     private var lastAodChargeUpdateMs = 0L
     private var moduleEnabled: Boolean
         get() = sModuleEnabled
@@ -1171,6 +1176,8 @@ private var hideInDnd = false
                         val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
                             status == BatteryManager.BATTERY_STATUS_FULL
                         if (!isCharging || !systemEvents || !sysChargingEvents) {
+                            mainHandler.removeCallbacks(chargingFullDismissRunnable)
+                            chargingFullDone = false
                             val wasPlugged = wasChargingPlugged
                             wasChargingPlugged = false
                             lastChargingSig = ""
@@ -1180,7 +1187,12 @@ private var hideInDnd = false
                             return
                         }
                         val justPlugged = !wasChargingPlugged
-                        if (justPlugged) wasChargingPlugged = true
+                        if (justPlugged) {
+                            wasChargingPlugged = true
+                            chargingFullDone = false
+                            mainHandler.removeCallbacks(chargingFullDismissRunnable)
+                        }
+                        if (chargingFullDone) return
                         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, 0)
                         val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
                         val pct = (level * 100) / scale
@@ -1234,6 +1246,9 @@ private var hideInDnd = false
                                 timeLeftText = timeLeftText
                             )
                         )
+                        if (pct >= 100 && !mainHandler.hasCallbacks(chargingFullDismissRunnable)) {
+                            mainHandler.postDelayed(chargingFullDismissRunnable, 5000L)
+                        }
                         if (justPlugged) {
                             triggerSmartPeek()
                             updateVisibility()
@@ -1246,7 +1261,10 @@ private var hideInDnd = false
                             view.removeCard("media")
                             return
                         }
-                        temporarilyHidden = false
+                        if (temporarilyHidden) {
+                            temporarilyHidden = false
+                            mainHandler.post { updateVisibility() }
+                        }
                         view.updateCard(
                             NowBarCard.Media(
                                 title = intent.getStringExtra(NowBarActions.EXTRA_TITLE) ?: "",
@@ -1283,7 +1301,10 @@ private var hideInDnd = false
                             view.removeCard("call_$key")
                             return
                         }
-                        temporarilyHidden = false
+                        if (temporarilyHidden) {
+                            temporarilyHidden = false
+                            mainHandler.post { updateVisibility() }
+                        }
                         val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             intent.getParcelableExtra(NowBarActions.EXTRA_CONTENT_INTENT, PendingIntent::class.java)
                         } else {
@@ -1312,7 +1333,10 @@ private var hideInDnd = false
                             view.removeCard("live_$key")
                             return
                         }
-                        temporarilyHidden = false
+                        if (temporarilyHidden) {
+                            temporarilyHidden = false
+                            mainHandler.post { updateVisibility() }
+                        }
                         val categoryTag = intent.getStringExtra(NowBarActions.EXTRA_CATEGORY_TAG) ?: ""
                         val pi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                             intent.getParcelableExtra(NowBarActions.EXTRA_CONTENT_INTENT, PendingIntent::class.java)
@@ -1691,7 +1715,7 @@ private var hideInDnd = false
 
     // Hides the ROM's own charging line on AOD, only while our charging card is actually visible.
     private fun shouldHideRomChargingText(txt: String): Boolean {
-        if (!hideRomChargingAod || !chargingOnAod || !wasChargingPlugged) return false
+        if (!hideRomChargingAod || !chargingOnAod || !wasChargingPlugged || chargingFullDone) return false
         if (!systemEvents || !sysChargingEvents || !lastIsAodScreen || !lastShouldShow) return false
         val low = txt.lowercase()
         return low.contains("charging") || low.contains("charged") || low.contains("full in") ||
@@ -1726,7 +1750,7 @@ private var hideInDnd = false
         val romAodOn = runCatching {
             android.provider.Settings.Secure.getInt(ctx.contentResolver, "doze_always_on", 1) == 1
         }.getOrDefault(true)
-        val chargingAodActive = chargingOnAod && wasChargingPlugged && systemEvents && sysChargingEvents
+        val chargingAodActive = chargingOnAod && wasChargingPlugged && systemEvents && sysChargingEvents && !chargingFullDone
         val allowAodPeek = ((aodPeek && romAodOn) || chargingAodActive) && isAodScreen && !isBouncerShowing && view.getCardCount() > 0 && !temporarilyHidden
 
         val hiddenForFg = !isKeyguardShowing && isTopAppMatchingCard(ctx, view)
@@ -1742,13 +1766,6 @@ private var hideInDnd = false
         val shouldShow = moduleEnabled && showCustomOverlay && !(hideInLandscape && isLandscape) &&
             (isRealLockScreen || allowAodPeek || isUnlockedStatusBar || isSmartUnlocked || isAlwaysIdlePill)
         lastShouldShow = shouldShow
-        if (isAodScreen || !displayOn) {
-            val dbg = "keyguard=$isKeyguardShowing displayOn=$displayOn state=$dispState dozing=$isDozing amt=$dozeAmount aod=$isAodScreen romAod=$romAodOn cards=${view.getCardCount()} plugged=$wasChargingPlugged chargeOnAod=$chargingOnAod tmpHidden=$temporarilyHidden bouncer=$isBouncerShowing show=$shouldShow"
-            if (dbg != lastAodDbg) {
-                lastAodDbg = dbg
-                XposedBridge.log("NowBar/AOD: $dbg")
-            }
-        }
         val isSmartPop = !isKeyguardShowing && SystemClock.elapsedRealtime() < smartPopUntilMs
         view.setAodMode(allowAodPeek && !isRealLockScreen)
         view.setMiniMode(!isKeyguardShowing && !isCardExpanded)

@@ -1525,7 +1525,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 compactSub.text = card.artist.ifBlank { card.packageName }
                 compactSub.visibility = View.VISIBLE
                 waveformView.visibility = View.VISIBLE
-                waveformView.setPlaying(card.isPlaying && !isPowerSaveMode)
+                waveformView.setPlaying(card.isPlaying && !isPowerSaveMode && !isAodMode)
                 quickPlayBtn.setImageDrawable(if (card.isPlaying) NowBarIcons.pause() else NowBarIcons.play())
                 quickPlayBtn.visibility = if (isExpanded) View.GONE else View.VISIBLE
                 expandedInfoText.visibility = View.GONE

@@ -248,6 +248,11 @@ class AppleFaceIdView @JvmOverloads constructor(
         }
     }
 
+    override fun onVisibilityAggregated(isVisible: Boolean) {
+        super.onVisibilityAggregated(isVisible)
+        if (!isVisible && currentState == State.SCANNING) loopAnimator?.cancel()
+    }
+
     override fun onDetachedFromWindow() {
         loopAnimator?.cancel()
         loopAnimator = null
