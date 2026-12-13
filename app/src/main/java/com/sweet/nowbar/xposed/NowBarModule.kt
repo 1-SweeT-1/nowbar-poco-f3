@@ -321,6 +321,19 @@ private var hideInDnd = false
                         }
                     })
                 }
+                for (m in listOf("notifyPrimaryBouncerShowing", "notifyBouncerShowing")) {
+                    SafeHook.hookAllMethods(classLoader, kscName, m, object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            keyguardStateControllerRef = param.thisObject
+                            val showing = param.args.firstOrNull() as? Boolean ?: return
+                            XposedBridge.log("NowBar: bouncer signal from KeyguardStateController: showing=$showing")
+                            if (isBouncerShowing != showing) {
+                                isBouncerShowing = showing
+                                mainHandler.post { updateVisibility() }
+                            }
+                        }
+                    })
+                }
                 XposedBridge.log("NowBar: KeyguardStateControllerImpl hooks requested via SafeHook (occlusion + unlock)")
             }
 
@@ -1702,6 +1715,14 @@ private var hideInDnd = false
         val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
         if (km != null) {
             isKeyguardShowing = km.isKeyguardLocked
+        }
+        if (!isKeyguardShowing) {
+            isBouncerShowing = false
+        } else {
+            val kscBouncer = keyguardStateControllerRef?.let { ref ->
+                runCatching { XposedHelpers.callMethod(ref, "isPrimaryBouncerShowing") as? Boolean }.getOrNull()
+            }
+            if (kscBouncer == true) isBouncerShowing = true
         }
         val isLandscape = view.resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         val displayOn = isDisplayInteractiveAndOn(ctx)
