@@ -162,6 +162,31 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         visibility = View.GONE
     }
 
+    private val pillRow = LinearLayout(context).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        clipChildren = false
+        clipToPadding = false
+    }
+
+    private val splitPillIcon = android.widget.ImageView(context).apply {
+        scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+    }
+
+    private val splitPill = android.widget.FrameLayout(context).apply {
+        visibility = View.GONE
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.BLACK)
+            setStroke(dp(1), Color.parseColor("#22FFFFFF"))
+        }
+        setPadding(dp(6), dp(6), dp(6), dp(6))
+        addView(splitPillIcon, LayoutParams(dp(18), dp(18), Gravity.CENTER))
+        setOnClickListener {
+            if (cards.size > 1) animateCardSwitch(true)
+        }
+    }
+
     private val container = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
         gravity = Gravity.CENTER
@@ -524,7 +549,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         ).apply {
             bottomMargin = dp(15)
         }
-        addView(container, mainLp)
+        pillRow.addView(container, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
+        pillRow.addView(splitPill, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginStart = dp(6) })
+        addView(pillRow, mainLp)
 
         setOnTouchListener { _, event ->
             if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
@@ -1193,7 +1220,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             compactTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f)
             compactTitle.maxWidth = dp(miniMaxTextDp)
         } else {
-            container.setPadding(dp(16), dp(if (isExpanded) 28 else 8), dp(16), dp(if (isExpanded) 12 else 8))
+            container.setPadding(dp(15), dp(if (isExpanded) 22 else 7), dp(15), dp(if (isExpanded) 10 else 7))
             compactTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             compactTitle.maxWidth = dp(168)
             compactSub.maxWidth = dp(168)
@@ -1216,14 +1243,44 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             (stackPeek2.background as? GradientDrawable)?.setColor(cardPeekBaseColor(nextCard2))
             stackPeek2.alpha = 0.65f
         }
-        (container.layoutParams as? LayoutParams)?.let { lp ->
+        (pillRow.layoutParams as? LayoutParams)?.let { lp ->
             val targetBottom = dp(if (showPeek2) 15 else if (showPeek1) 8 else 2)
             if (lp.bottomMargin != targetBottom) {
                 lp.bottomMargin = targetBottom
-                container.layoutParams = lp
+                pillRow.layoutParams = lp
             }
         }
         dotsIndicator.visibility = View.GONE
+        val showSplit = !isExpanded && !isAodMode && !isSysEventTop && cards.size > 1
+        if (showSplit) {
+            val sec = cards[(currentIndex + 1) % cards.size]
+            val secBytes = when (sec) {
+                is NowBarCard.Media -> sec.artBytes
+                is NowBarCard.Call -> sec.iconBytes
+                is NowBarCard.LiveApp -> sec.iconBytes
+                else -> null
+            }
+            val bmp = secBytes?.let { runCatching { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() }
+            if (bmp != null) {
+                splitPillIcon.setImageBitmap(bmp)
+            } else {
+                splitPillIcon.setImageDrawable(when (sec) {
+                    is NowBarCard.Media -> NowBarIcons.musicNote()
+                    is NowBarCard.Timer -> NowBarIcons.timer()
+                    is NowBarCard.Charging -> NowBarIcons.bolt()
+                    else -> NowBarIcons.bell()
+                })
+            }
+            if (splitPill.visibility != View.VISIBLE) {
+                splitPill.visibility = View.VISIBLE
+                splitPill.scaleX = 0.3f
+                splitPill.scaleY = 0.3f
+                splitPill.alpha = 0f
+                splitPill.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(260L).setInterpolator(OvershootInterpolator(1.25f)).start()
+            }
+        } else {
+            splitPill.visibility = View.GONE
+        }
         if (!isSysEventTop && cards.size > 1 && !isSlimMini) {
             updateVerticalDots(cards.size, currentIndex)
         } else {
@@ -1394,7 +1451,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 container.background = createPillBackground(isExpanded, Color.parseColor("#FF241B12"))
                 compactTitle.text = card.remainingText.ifBlank { "00:00" }
                 compactSub.text = card.label.ifBlank { "Timer" }
-                compactSub.visibility = View.VISIBLE
+                compactSub.visibility = if (isSlimMini) View.GONE else View.VISIBLE
                 buildOpenAppControl(card.packageName, "Open Clock")
             }
 
@@ -1693,13 +1750,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     private fun createPillBackground(expanded: Boolean, color: Int): GradientDrawable {
         val isMiniNow = miniMode && !expanded
         val followLight = pillTheme == 3 && isSystemLightTheme() && !isMiniNow
-        val themedColor = Color.BLACK; val _unused = when {
-            isMiniNow && color == Color.parseColor("#FF14161D") -> Color.BLACK
-            followLight -> Color.parseColor("#F5F2F4F8")
-            pillTheme == 1 -> (color and 0x00FFFFFF) or (0xBF shl 24)
-            pillTheme == 2 -> if (color == Color.parseColor("#FF14161D")) Color.parseColor("#FF162136") else color
-            else -> color
-        }
+        val themedColor = Color.BLACK
         val baseRadius = dp(if (expanded) 26 else 32).toFloat() * (edgeRoundingPct / 100f)
         return GradientDrawable().apply {
             setColor(themedColor)

@@ -1529,14 +1529,14 @@ class NowBarModule : IXposedHookLoadPackage {
                 lp.y = lockY
             } else if (statusBarPill) {
                 val density = view.resources.displayMetrics.density
-                lp.flags = if (isCardExpanded) {
-                    lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                } else {
-                    lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                }
+                lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 lp.x = (homeOffsetX * density).toInt()
                 val baseTop = if (showAsNotch) 0 else 6
+                lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                }
                 lp.y = 0
             } else {
                 lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS

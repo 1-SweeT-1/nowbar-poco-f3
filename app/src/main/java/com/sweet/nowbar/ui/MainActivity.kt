@@ -563,6 +563,13 @@ class MainActivity : AppCompatActivity() {
         tabAppearance.addView(themeBtn)
         tabAppearance.addView(autoColorSwitch)
         tabAppearance.addView(monetAccentSwitch)
+        listOf(showAsNotchSwitch, autoColorSwitch, monetAccentSwitch).forEach { v ->
+            v.isEnabled = false
+            v.alpha = 0.48f
+            if (v is android.view.ViewGroup) {
+                for (i in 0 until v.childCount) v.getChildAt(i).isEnabled = false
+            }
+        }
         tabAppearance.addView(syncRomPrivacySwitch)
         tabAppearance.addView(quickAnimSwitch)
         tabAppearance.addView(glowBorderSwitch)
