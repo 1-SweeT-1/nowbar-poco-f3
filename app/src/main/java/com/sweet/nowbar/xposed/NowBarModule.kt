@@ -518,20 +518,22 @@ private var hideInDnd = false
                     shadeHooksMatched++
                     matchedHookTags.add("Doze")
                 }
-                runCatching {
-                    XposedBridge.hookAllMethods(nswci, "apply", object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            val st = param.args.firstOrNull() ?: return
-                            val panelExp = runCatching { XposedHelpers.getBooleanField(st, "panelExpanded") }.getOrDefault(false)
-                            val qsExp = runCatching { XposedHelpers.getBooleanField(st, "qsExpanded") }.getOrDefault(false)
-                            val newVal = panelExp || qsExp
-                            if (isShadeWinExpanded != newVal) {
-                                isShadeWinExpanded = newVal
-                                mainHandler.post { updateVisibility() }
+                if (shadeHooksMatched == 0) {
+                    runCatching {
+                        XposedBridge.hookAllMethods(nswci, "apply", object : XC_MethodHook() {
+                            override fun afterHookedMethod(param: MethodHookParam) {
+                                val st = param.args.firstOrNull() ?: return
+                                val panelExp = runCatching { XposedHelpers.getBooleanField(st, "panelExpanded") }.getOrDefault(false)
+                                val qsExp = runCatching { XposedHelpers.getBooleanField(st, "qsExpanded") }.getOrDefault(false)
+                                val newVal = panelExp || qsExp
+                                if (isShadeWinExpanded != newVal) {
+                                    isShadeWinExpanded = newVal
+                                    mainHandler.post { updateVisibility() }
+                                }
                             }
-                        }
-                    })
-                    shadeHooksMatched++
+                        })
+                        shadeHooksMatched++
+                    }
                 }
             }
 
@@ -1405,6 +1407,7 @@ private var hideInDnd = false
                     NowBarActions.ACTION_SETTINGS_CHANGED -> {
                         moduleEnabled = intent.getBooleanExtra(NowBarActions.EXTRA_ENABLED, true)
                         showOnHome = intent.getBooleanExtra(NowBarActions.EXTRA_SHOW_ON_HOME, true)
+                        showOnHome = prefs.getBoolean("show_on_home", showOnHome)
                         showCustomOverlay = intent.getBooleanExtra(NowBarActions.EXTRA_SHOW_CUSTOM_OVERLAY, true)
                         AxDynamicBarHooks.hideLockDuplicates = intent.getBooleanExtra(NowBarActions.EXTRA_HIDE_LOCK_DUPLICATES, true)
                         hideLockContent = intent.getBooleanExtra(NowBarActions.EXTRA_HIDE_LOCK_CONTENT, true)
@@ -1494,6 +1497,9 @@ private var hideInDnd = false
                             .putBoolean("pill_haptics", pillHaptics)
                             .putBoolean("lock_position_drag", lockPositionDrag)
                             .putBoolean("hide_on_shade", hideOnShade)
+                            .putBoolean("show_on_home", showOnHome)
+                            .putFloat("pill_scale", intent.getFloatExtra(NowBarActions.EXTRA_PILL_SCALE, prefs.getFloat("pill_scale", 1.0f)).coerceIn(0.80f, 1.20f))
+                            .putInt("pill_theme", intent.getIntExtra(NowBarActions.EXTRA_PILL_THEME, prefs.getInt("pill_theme", 0)).coerceIn(0, 3))
                             .putInt("home_x", homeX)
                             .putBoolean("system_events", systemEvents)
                             .putBoolean("show_camera_event", showCameraEvent)
@@ -1516,9 +1522,9 @@ private var hideInDnd = false
                             .putBoolean("faceid_show_label", faceIdShowLabel)
                             .putInt("mini_size_mode", miniSizeMode)
                             .apply()
-                        val scale = intent.getFloatExtra(NowBarActions.EXTRA_PILL_SCALE, 1.0f)
+                        val scale = intent.getFloatExtra(NowBarActions.EXTRA_PILL_SCALE, prefs.getFloat("pill_scale", 1.0f)).coerceIn(0.80f, 1.20f)
                         view.setPillScale(scale)
-                        val theme = intent.getIntExtra(NowBarActions.EXTRA_PILL_THEME, 0)
+                        val theme = intent.getIntExtra(NowBarActions.EXTRA_PILL_THEME, prefs.getInt("pill_theme", 0)).coerceIn(0, 3)
                         view.setPillTheme(theme)
                         view.setLockIconMode(lockIconMode)
                         view.setMiniSizeMode(miniSizeMode)
@@ -1582,15 +1588,24 @@ private var hideInDnd = false
                 lp.y = lockY
             } else if (statusBarPill) {
                 val density = view.resources.displayMetrics.density
+                val cutoutRect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                    view.rootWindowInsets?.displayCutout?.boundingRects?.firstOrNull()
+                } else null
+                val cutoutTopPx = cutoutRect?.top ?: 0
+                val cutoutBottomPx = cutoutRect?.bottom ?: 0
+                val cutoutCenterYPx = if (cutoutBottomPx > cutoutTopPx) {
+                    ((cutoutTopPx + cutoutBottomPx) / 2f) - (view.height / 2f)
+                } else null
                 lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 lp.x = (homeOffsetX * density).toInt()
-                val baseTop = if (showAsNotch) 0 else 6
+                val baseTopPx = cutoutCenterYPx?.toInt()?.coerceAtLeast(0)
+                    ?: ((if (showAsNotch) 0 else 6) * density).toInt()
                 lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
-                lp.y = ((baseTop + homeOffsetY) * density).toInt().coerceAtLeast(0)
+                lp.y = (baseTopPx + (homeOffsetY * density).toInt()).coerceAtLeast(0)
             } else {
                 val density = view.resources.displayMetrics.density
                 lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
@@ -1772,6 +1787,8 @@ private var hideInDnd = false
         view.setSplitPillEnabled(splitPillEnabled)
         view.setPillHaptics(pillHaptics)
         view.setLockPositionDrag(lockPositionDrag)
+        view.setPillScale(prefs.getFloat("pill_scale", 1.0f).coerceIn(0.80f, 1.20f))
+        view.setPillTheme(prefs.getInt("pill_theme", 0).coerceIn(0, 3))
         if (!systemEvents || !sysChargingEvents) view.removeCard("charging")
         view.setAllowedVisible(shouldShow)
         if (!shouldShow) {
