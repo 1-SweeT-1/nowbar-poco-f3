@@ -501,10 +501,6 @@ class MainActivity : AppCompatActivity() {
                 pushSettings()
             }
         }
-
-        val showAsNotchSwitch = makeSwitch("Show as Notch (ملتصق بالحافة العلوية)", "show_as_notch", false)
-        val autoColorSwitch = makeSwitch("تلوين تلقائي من أيقونة التطبيق (Auto Color)", "auto_color", true)
-        val monetAccentSwitch = makeSwitch("مزامنة لون الروم (Material You / Monet)", "use_monet_accent", false)
         val syncRomPrivacySwitch = makeSwitch("مزامنة خصوصية شاشة القفل مع إعدادات الروم", "sync_rom_privacy", true)
         val quickAnimSwitch = makeSwitch("أنيميشن سريع (Quick Animations)", "quick_anim", false)
         val glowBorderSwitch = makeSwitch("حواف مضيئة ديناميكية (Glow Border)", "glow_border", true)
@@ -548,7 +544,6 @@ class MainActivity : AppCompatActivity() {
         tabPosition.addView(makeSection("كبسولة شريط الحالة والأبعاد"))
         tabPosition.addView(statusBarPillSwitch)
         tabPosition.addView(miniSizeBtn)
-        tabPosition.addView(showAsNotchSwitch)
         makeIntSlider(tabPosition, "الموضع الأفقي (X)", "home_offset_x", -60, 60, 0, "dp")
         makeIntSlider(tabPosition, "الموضع الرأسي (Y)", "home_offset_y", -15, 40, 0, "dp")
         makeIntSlider(tabPosition, "تدوير الحواف (Edge Rounding)", "edge_rounding", 20, 100, 100, "%")
@@ -559,16 +554,10 @@ class MainActivity : AppCompatActivity() {
         makeIntSlider(tabPosition, "حجم أيقونة Face ID", "faceid_size_dp", 18, 36, 24, "dp")
         makeIntSlider(tabPosition, "إزاحة رأسية لـ Face ID", "faceid_offset_y", 0, 80, 38, "dp")
 
+        val edgeGlowSwitch = makeSwitch("توهّج الحافة الديناميكي (Edge Glow)", "edge_glow", true)
+        tabAppearance.addView(edgeGlowSwitch)
         tabAppearance.addView(makeSection("المظهر والأنيميشن"))
         tabAppearance.addView(themeBtn)
-        tabAppearance.addView(autoColorSwitch)
-        tabAppearance.addView(monetAccentSwitch)
-        listOf(showAsNotchSwitch, autoColorSwitch, monetAccentSwitch).forEach { v ->
-            v.isEnabled = false
-            v.alpha = 0.48f
-            if (v is android.view.ViewGroup) {
-                for (i in 0 until v.childCount) v.getChildAt(i).isEnabled = false
-            }
         }
         tabAppearance.addView(syncRomPrivacySwitch)
         tabAppearance.addView(quickAnimSwitch)

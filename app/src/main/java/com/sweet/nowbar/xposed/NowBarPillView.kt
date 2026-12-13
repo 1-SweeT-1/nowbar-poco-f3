@@ -1276,7 +1276,10 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 splitPill.scaleX = 0.3f
                 splitPill.scaleY = 0.3f
                 splitPill.alpha = 0f
-                splitPill.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(260L).setInterpolator(OvershootInterpolator(1.25f)).start()
+                // SPRING_SPLIT_IN
+                springView(splitPill, androidx.dynamicanimation.animation.DynamicAnimation.SCALE_X, 1f, 260f, 0.65f)
+                springView(splitPill, androidx.dynamicanimation.animation.DynamicAnimation.SCALE_Y, 1f, 260f, 0.65f)
+                springView(splitPill, androidx.dynamicanimation.animation.DynamicAnimation.ALPHA, 1f, 320f, 0.85f)
             }
         } else {
             splitPill.visibility = View.GONE
@@ -1745,6 +1748,16 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             putExtra(NowBarActions.EXTRA_CMD, cmd)
         }
         context.sendBroadcast(intent)
+    }
+
+    private fun springView(view: View, prop: androidx.dynamicanimation.animation.DynamicAnimation.ViewProperty, target: Float, stiffness: Float = 240f, damping: Float = 0.68f) {
+        view.post {
+            val anim = androidx.dynamicanimation.animation.SpringAnimation(view, prop, target).apply {
+                spring.stiffness = stiffness
+                spring.dampingRatio = damping
+            }
+            anim.start()
+        }
     }
 
     private fun createPillBackground(expanded: Boolean, color: Int): GradientDrawable {
