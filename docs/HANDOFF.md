@@ -15,5 +15,5 @@
 - `adb shell am broadcast -a com.sweet.nowbar.ACTION_TEST_*` is intentionally blocked by `INTERNAL_IPC`; use the **Test Lab** UI inside `MainActivity`.
 
 ## Next Steps
-1. Install the latest GitHub Actions APK (`Build NowBar APK`) and verify Test Lab, diagnostics reply, and pill animations (expand/collapse/tap/appear/badge pop).
+1. Install the latest GitHub Actions APK (`Build NowBar APK`) and verify all Test Lab scenarios (especially Media, Timer, and no stale card flash).
 2. Plan Phase 5 (`MorphIslandView`).

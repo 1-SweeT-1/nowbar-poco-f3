@@ -1305,6 +1305,7 @@ private var hideInDnd = false
                                 positionMs = intent.getLongExtra(NowBarActions.EXTRA_POSITION, 0L)
                             )
                         )
+                        triggerSmartPeek()
                     }
 
                     NowBarActions.ACTION_TIMER_UPDATE -> {
@@ -1312,6 +1313,10 @@ private var hideInDnd = false
                         if (!active) {
                             view.removeCard("timer")
                             return
+                        }
+                        if (temporarilyHidden) {
+                            temporarilyHidden = false
+                            mainHandler.post { updateVisibility() }
                         }
                         view.updateCard(
                             NowBarCard.Timer(
@@ -1321,6 +1326,7 @@ private var hideInDnd = false
                                 packageName = intent.getStringExtra(NowBarActions.EXTRA_PACKAGE) ?: ""
                             )
                         )
+                        triggerSmartPeek()
                     }
 
                     NowBarActions.ACTION_CALL_UPDATE -> {
@@ -1887,7 +1893,7 @@ private var hideInDnd = false
             !showOnHome && !statusBarPill -> "home disabled (show_on_home and status_bar_pill both off)"
             statusBarPill && !view.hasStatusBarOngoingCard() && SystemClock.elapsedRealtime() >= smartPeekUntilMs ->
                 "home: no ongoing card and peek expired"
-            else -> "home: other"
+            else -> "home: other (sb=$statusBarPill home=$showOnHome peek=${(smartPeekUntilMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)}ms)"
         }
         val isSmartPop = !isKeyguardShowing && SystemClock.elapsedRealtime() < smartPopUntilMs
         view.setAodMode(allowAodPeek && !isRealLockScreen)

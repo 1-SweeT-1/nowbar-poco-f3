@@ -812,8 +812,16 @@ class MainActivity : AppCompatActivity() {
         fun runTestScenario(name: String, expected: String, intent: Intent) {
             lastTestScenario = name
             testExpectedView.text = "المتوقع ($name): $expected"
-            sendBroadcast(intent)
-            diagHandler.postDelayed({ runDiagnostics() }, 350L)
+            if (intent.action != NowBarActions.ACTION_TEST_CLEAR) {
+                sendBroadcast(Intent(NowBarActions.ACTION_TEST_CLEAR))
+                diagHandler.postDelayed({
+                    sendBroadcast(intent)
+                    diagHandler.postDelayed({ runDiagnostics() }, 350L)
+                }, 120L)
+            } else {
+                sendBroadcast(intent)
+                diagHandler.postDelayed({ runDiagnostics() }, 350L)
+            }
         }
         val tChargeNormalBtn = MaterialButton(this).apply {
             text = "⚡ شحن عادي 50%"
