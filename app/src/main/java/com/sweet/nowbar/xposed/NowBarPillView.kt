@@ -33,8 +33,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
-import android.view.animation.OvershootInterpolator
-import android.view.animation.PathInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.EditText
 import android.widget.FrameLayout
@@ -608,7 +606,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     .scaleX(1f)
                     .scaleY(1f)
                     .setDuration(160L)
-                    .setInterpolator(OvershootInterpolator(1.2f))
+                    .setInterpolator(SpringTokens.pop(SpringTokens.POP_SWIPE))
                     .start()
             }
             gestureDetector.onTouchEvent(event)
@@ -743,11 +741,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             render()
             return
         }
-        val speedFactor = 100f / animSpeedPct.coerceIn(50, 150).toFloat()
-        val scale = romAnimScale * speedFactor
+        val scale = SpringTokens.durationScale(romAnimScale, animSpeedPct)
         val outMs = ((if (quickAnim) 140L else 220L) * scale).toLong().coerceIn(70L, 420L)
         val inMs = ((if (quickAnim) 210L else 360L) * scale).toLong().coerceIn(100L, 600L)
-        val overshoot = if (springBouncePct > 5) 0.55f + (springBouncePct / 100f) * 1.15f else 0f
         pivotX = (width / 2f).coerceAtLeast(dp(24).toFloat())
         pivotY = (height / 2f).coerceAtLeast(dp(16).toFloat())
         if (!allowed) {
@@ -758,7 +754,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 .scaleY(0.78f)
                 .translationY(0f)
                 .setDuration(outMs)
-                .setInterpolator(android.view.animation.AccelerateInterpolator(1.6f))
+                .setInterpolator(SpringTokens.EASE_ACCEL_OUT)
                 .withEndAction {
                     if (!allowedVisible) {
                         alpha = 1f
@@ -779,7 +775,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             post {
                 pivotX = (width / 2f).coerceAtLeast(dp(24).toFloat())
                 pivotY = (height / 2f).coerceAtLeast(dp(16).toFloat())
-                val interp: android.animation.TimeInterpolator = if (overshoot > 0f) OvershootInterpolator(overshoot) else oneUiInterpolator
+                val interp = SpringTokens.overshoot(springBouncePct, base = 0.55f, range = 1.15f)
                 animate()
                     .alpha(1f)
                     .scaleX(1f)
@@ -1019,12 +1015,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         else -> null
     }
 
-    private val oneUiInterpolator = PathInterpolator(0.22f, 1.0f, 0.36f, 1.0f)
-
     private fun buildMorphTransition(expanding: Boolean): TransitionSet {
         // Stagger & timing matched to MorphIslandView tokens, scaled by ROM ANIMATOR_DURATION_SCALE
-        val speedFactor = 100f / animSpeedPct.coerceIn(50, 150).toFloat()
-        val scale = (if (isPowerSaveMode) 0f else romAnimScale) * speedFactor
+        val scale = SpringTokens.durationScale(romAnimScale, animSpeedPct, isPowerSaveMode)
         val baseBounds = if (quickAnim) (if (expanding) 185L else 135L) else (if (expanding) 330L else 240L)
         val durBounds = (baseBounds * scale).toLong().coerceAtLeast(0L)
         val durFadeOut = ((if (quickAnim) 55L else 100L) * scale).toLong().coerceAtLeast(0L)
@@ -1033,7 +1026,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             ordering = TransitionSet.ORDERING_TOGETHER
             addTransition(ChangeBounds().apply {
                 duration = durBounds
-                interpolator = if (expanding && springBouncePct > 5) OvershootInterpolator(0.45f + (springBouncePct / 100f) * 1.15f) else oneUiInterpolator
+                interpolator = if (expanding) SpringTokens.overshoot(springBouncePct, base = 0.45f, range = 1.15f) else SpringTokens.EASE_OUT
             })
             addTransition(Fade(Fade.OUT).apply {
                 duration = durFadeOut
@@ -1057,7 +1050,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             container.pivotY = 0f
             container.scaleX = 1.04f
             container.scaleY = 1.04f
-            container.animate().scaleX(1f).scaleY(1f).setDuration(240L).setInterpolator(OvershootInterpolator(1.1f)).start()
+            container.animate().scaleX(1f).scaleY(1f).setDuration(240L).setInterpolator(SpringTokens.pop(SpringTokens.POP_SUBTLE)).start()
         }
     }
 
@@ -1096,9 +1089,8 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         onExpandedChanged?.invoke(expanding)
         scheduleAutoCollapseIfExpanded()
         render()
-        val sf = 100f / animSpeedPct.coerceIn(50, 150).toFloat()
+        val sf = SpringTokens.speedFactor(animSpeedPct)
         val pulseDur = ((if (quickAnim) 190L else 300L) * sf).toLong().coerceAtLeast(80L)
-        val bounceT = 0.5f + (springBouncePct / 100f) * 1.35f
         container.pivotX = (container.width / 2f).coerceAtLeast(1f)
         container.pivotY = 0f
         container.scaleX = if (expanding) 0.86f else 1.05f
@@ -1107,7 +1099,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             .scaleX(1f)
             .scaleY(1f)
             .setDuration(pulseDur)
-            .setInterpolator(if (springBouncePct > 5) OvershootInterpolator(bounceT) else oneUiInterpolator)
+            .setInterpolator(SpringTokens.overshoot(springBouncePct, base = 0.50f, range = 1.35f))
             .start()
         if (expanding) {
             if (expandedInfoText.visibility == View.VISIBLE) {
@@ -1259,7 +1251,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             .scaleY(1f)
             .alpha(1f)
             .setDuration(340L)
-            .setInterpolator(OvershootInterpolator(1.15f))
+            .setInterpolator(SpringTokens.pop(SpringTokens.POP_CARD))
             .start()
         iconBadge.scaleX = 1.25f
         iconBadge.scaleY = 1.25f
@@ -1267,7 +1259,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             .scaleX(1f)
             .scaleY(1f)
             .setDuration(420L)
-            .setInterpolator(OvershootInterpolator(1.4f))
+            .setInterpolator(SpringTokens.pop(SpringTokens.POP_BADGE))
             .start()
     }
 
@@ -1870,7 +1862,13 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         context.sendBroadcast(intent)
     }
 
-    private fun springView(view: View, prop: androidx.dynamicanimation.animation.DynamicAnimation.ViewProperty, target: Float, stiffness: Float = 240f, damping: Float = 0.68f) {
+    private fun springView(
+        view: View,
+        prop: androidx.dynamicanimation.animation.DynamicAnimation.ViewProperty,
+        target: Float,
+        stiffness: Float = SpringTokens.DEFAULT_STIFFNESS,
+        damping: Float = SpringTokens.DEFAULT_DAMPING
+    ) {
         view.post {
             val anim = androidx.dynamicanimation.animation.SpringAnimation(view, prop, target).apply {
                 spring.stiffness = stiffness
