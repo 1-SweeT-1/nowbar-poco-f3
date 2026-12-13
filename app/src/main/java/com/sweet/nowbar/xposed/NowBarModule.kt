@@ -109,6 +109,7 @@ class NowBarModule : IXposedHookLoadPackage {
     private var autoColor = true
     private var autoExpand = false
     private var hideInFg = false
+private var hideInDnd = false
     private var systemEvents = true
     private var showCameraEvent = true
     private var sysBtEvents = true
