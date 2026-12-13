@@ -388,140 +388,117 @@ private var hideInDnd = false
                 })
             }
 
-            val shadeMgr = XposedHelpers.findClassIfExists(
-                "com.android.systemui.shade.ShadeExpansionStateManager",
-                classLoader
-            )
-            if (shadeMgr != null) {
-                runCatching {
-                    XposedBridge.hookAllMethods(shadeMgr, "onPanelExpansionChanged", object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            val first = param.args.firstOrNull()
-                            var fraction = 0f
-                            var expanded = false
-                            if (first is Float) {
-                                fraction = first
-                                expanded = (param.args.getOrNull(1) as? Boolean) ?: false
-                            } else if (first != null) {
-                                fraction = runCatching { XposedHelpers.getFloatField(first, "fraction") }.getOrDefault(0f)
-                                expanded = runCatching { XposedHelpers.getBooleanField(first, "expanded") }.getOrDefault(false)
-                            }
-                            val shadeOpen = expanded || fraction > 0.04f
-                            if (isShadeExpanded != shadeOpen) {
-                                isShadeExpanded = shadeOpen
-                                mainHandler.post { updateVisibility() }
-                            }
+            val shadeMgrName = "com.android.systemui.shade.ShadeExpansionStateManager"
+            if (XposedHelpers.findClassIfExists(shadeMgrName, classLoader) != null) {
+                SafeHook.hookAllMethods(classLoader, shadeMgrName, "onPanelExpansionChanged", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val first = param.args.firstOrNull()
+                        var fraction = 0f
+                        var expanded = false
+                        if (first is Float) {
+                            fraction = first
+                            expanded = (param.args.getOrNull(1) as? Boolean) ?: false
+                        } else if (first != null) {
+                            fraction = runCatching { XposedHelpers.getFloatField(first, "fraction") }.getOrDefault(0f)
+                            expanded = runCatching { XposedHelpers.getBooleanField(first, "expanded") }.getOrDefault(false)
                         }
-                    })
-                    shadeHooksMatched++
-                }
+                        val shadeOpen = expanded || fraction > 0.04f
+                        if (isShadeExpanded != shadeOpen) {
+                            isShadeExpanded = shadeOpen
+                            mainHandler.post { updateVisibility() }
+                        }
+                    }
+                })
+                shadeHooksMatched++
             }
 
             // Extra QS / Shade hooks for Android 15/16 / Infinity X / HyperOS
-            val npvc = XposedHelpers.findClassIfExists(
-                "com.android.systemui.shade.NotificationPanelViewController",
-                classLoader
-            )
-            if (npvc != null) {
-                runCatching {
-                    XposedBridge.hookAllMethods(npvc, "setQsExpansion", object : XC_MethodHook() {
+            val npvcName = "com.android.systemui.shade.NotificationPanelViewController"
+            if (XposedHelpers.findClassIfExists(npvcName, classLoader) != null) {
+                SafeHook.hookAllMethods(classLoader, npvcName, "setQsExpansion", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val f = param.args.firstOrNull() as? Float ?: return
+                        val open = f > 0.03f
+                        if (isQsExpanded != open) {
+                            isQsExpanded = open
+                            mainHandler.post { updateVisibility() }
+                        }
+                    }
+                })
+                shadeHooksMatched++
+                for (m in listOf("expandWithQs", "expandWithoutQs", "onPanelExpansionChanged")) {
+                    SafeHook.hookAllMethods(classLoader, npvcName, m, object : XC_MethodHook() {
                         override fun afterHookedMethod(param: MethodHookParam) {
-                            val f = param.args.firstOrNull() as? Float ?: return
-                            val open = f > 0.03f
-                            if (isQsExpanded != open) {
-                                isQsExpanded = open
+                            val open = when (m) {
+                                "expandWithQs" -> true
+                                "expandWithoutQs" -> true
+                                else -> {
+                                    val first = param.args.firstOrNull()
+                                    if (first is Float) first > 0.04f else isShadeExpanded
+                                }
+                            }
+                            if (isShadeExpanded != open) {
+                                isShadeExpanded = open
                                 mainHandler.post { updateVisibility() }
                             }
                         }
                     })
-                    shadeHooksMatched++
-                }
-                for (m in listOf("expandWithQs", "expandWithoutQs", "onPanelExpansionChanged")) {
-                    runCatching {
-                        XposedBridge.hookAllMethods(npvc, m, object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                val open = when (m) {
-                                    "expandWithQs" -> true
-                                    "expandWithoutQs" -> true
-                                    else -> {
-                                        val first = param.args.firstOrNull()
-                                        if (first is Float) first > 0.04f else isShadeExpanded
-                                    }
-                                }
-                                if (isShadeExpanded != open) {
-                                    isShadeExpanded = open
-                                    mainHandler.post { updateVisibility() }
-                                }
-                            }
-                        })
-                    }
                 }
             }
 
             for (qsClsName in listOf("com.android.systemui.qs.QSImpl", "com.android.systemui.qs.QSFragment")) {
-                val qsCls = XposedHelpers.findClassIfExists(qsClsName, classLoader) ?: continue
-                runCatching {
-                    XposedBridge.hookAllMethods(qsCls, "setQsExpansion", object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            val f = param.args.firstOrNull() as? Float ?: return
-                            val open = f > 0.03f
-                            if (isQsExpanded != open) {
-                                isQsExpanded = open
-                                mainHandler.post { updateVisibility() }
-                            }
+                if (XposedHelpers.findClassIfExists(qsClsName, classLoader) == null) continue
+                SafeHook.hookAllMethods(classLoader, qsClsName, "setQsExpansion", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val f = param.args.firstOrNull() as? Float ?: return
+                        val open = f > 0.03f
+                        if (isQsExpanded != open) {
+                            isQsExpanded = open
+                            mainHandler.post { updateVisibility() }
                         }
-                    })
-                    shadeHooksMatched++
-                }
+                    }
+                })
+                shadeHooksMatched++
             }
 
-            // Extra Shade / QS window-level hooks for Android 15-17 / Infinity X (each isolated in runCatching)
-            val nswci = XposedHelpers.findClassIfExists(
-                "com.android.systemui.shade.NotificationShadeWindowControllerImpl",
-                classLoader
-            )
-            if (nswci != null) {
-                runCatching {
-                    XposedBridge.hookAllMethods(nswci, "onShadeOrQsExpanded", object : XC_MethodHook() {
+            // Extra Shade / QS window-level hooks for Android 15-17 / Infinity X (each installed via SafeHook)
+            val nswciName = "com.android.systemui.shade.NotificationShadeWindowControllerImpl"
+            if (XposedHelpers.findClassIfExists(nswciName, classLoader) != null) {
+                SafeHook.hookAllMethods(classLoader, nswciName, "onShadeOrQsExpanded", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val exp = param.args.firstOrNull() as? Boolean ?: return
+                        if (isQsExpanded != exp) {
+                            isQsExpanded = exp
+                            mainHandler.post { updateVisibility() }
+                        }
+                    }
+                })
+                shadeHooksMatched++
+                matchedHookTags.add("QS")
+                SafeHook.hookAllMethods(classLoader, nswciName, "setKeyguardFadingAway", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val fading = param.args.firstOrNull() as? Boolean ?: return
+                        if (fading) {
+                            mainHandler.post { onFaceUnlockResult(success = true) }
+                        }
+                    }
+                })
+                shadeHooksMatched++
+                matchedHookTags.add("Doze")
+                if (shadeHooksMatched == 0) {
+                    SafeHook.hookAllMethods(classLoader, nswciName, "apply", object : XC_MethodHook() {
                         override fun afterHookedMethod(param: MethodHookParam) {
-                            val exp = param.args.firstOrNull() as? Boolean ?: return
-                            if (isQsExpanded != exp) {
-                                isQsExpanded = exp
+                            val st = param.args.firstOrNull() ?: return
+                            val panelExp = runCatching { XposedHelpers.getBooleanField(st, "panelExpanded") }.getOrDefault(false)
+                            val qsExp = runCatching { XposedHelpers.getBooleanField(st, "qsExpanded") }.getOrDefault(false)
+                            val newVal = panelExp || qsExp
+                            if (isShadeWinExpanded != newVal) {
+                                isShadeWinExpanded = newVal
                                 mainHandler.post { updateVisibility() }
                             }
                         }
                     })
                     shadeHooksMatched++
-                    matchedHookTags.add("QS")
-                }
-                runCatching {
-                    XposedBridge.hookAllMethods(nswci, "setKeyguardFadingAway", object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            val fading = param.args.firstOrNull() as? Boolean ?: return
-                            if (fading) {
-                                mainHandler.post { onFaceUnlockResult(success = true) }
-                            }
-                        }
-                    })
-                    shadeHooksMatched++
-                    matchedHookTags.add("Doze")
-                }
-                if (shadeHooksMatched == 0) {
-                    runCatching {
-                        XposedBridge.hookAllMethods(nswci, "apply", object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                val st = param.args.firstOrNull() ?: return
-                                val panelExp = runCatching { XposedHelpers.getBooleanField(st, "panelExpanded") }.getOrDefault(false)
-                                val qsExp = runCatching { XposedHelpers.getBooleanField(st, "qsExpanded") }.getOrDefault(false)
-                                val newVal = panelExp || qsExp
-                                if (isShadeWinExpanded != newVal) {
-                                    isShadeWinExpanded = newVal
-                                    mainHandler.post { updateVisibility() }
-                                }
-                            }
-                        })
-                        shadeHooksMatched++
-                    }
                 }
             }
 
