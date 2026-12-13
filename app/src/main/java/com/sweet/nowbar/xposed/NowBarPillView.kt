@@ -171,6 +171,16 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     private val splitPillIcon = android.widget.ImageView(context).apply {
         scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
     }
+    private val splitPill2Icon = android.widget.ImageView(context).apply {
+        scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
+    }
+    private val splitPill2Count = TextView(context).apply {
+        textSize = 11f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        setTextColor(Color.parseColor("#38BDF8"))
+        gravity = Gravity.CENTER
+        visibility = View.GONE
+    }
 
     private val splitPill = android.widget.FrameLayout(context).apply {
         visibility = View.GONE
@@ -182,7 +192,32 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         setPadding(dp(6), dp(6), dp(6), dp(6))
         addView(splitPillIcon, LayoutParams(dp(18), dp(18), Gravity.CENTER))
         setOnClickListener {
-            if (cards.size > 1) animateCardSwitch(true)
+            if (cards.size > 1) {
+                onUserInteraction?.invoke()
+                doHaptic(HapticFeedbackConstants.CLOCK_TICK)
+                currentIndex = (currentIndex + 1) % cards.size
+                animateCardSwitch(true)
+            }
+        }
+    }
+
+    private val splitPill2 = android.widget.FrameLayout(context).apply {
+        visibility = View.GONE
+        background = GradientDrawable().apply {
+            shape = GradientDrawable.OVAL
+            setColor(Color.BLACK)
+            setStroke(dp(1), Color.parseColor("#22FFFFFF"))
+        }
+        setPadding(dp(4), dp(4), dp(4), dp(4))
+        addView(splitPill2Icon, LayoutParams(dp(18), dp(18), Gravity.CENTER))
+        addView(splitPill2Count, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER))
+        setOnClickListener {
+            if (cards.size > 2) {
+                onUserInteraction?.invoke()
+                doHaptic(HapticFeedbackConstants.CLOCK_TICK)
+                currentIndex = if (cards.size == 3) (currentIndex + 2) % cards.size else (currentIndex + 1) % cards.size
+                animateCardSwitch(true)
+            }
         }
     }
 
@@ -562,6 +597,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
         pillRow.addView(container, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         pillRow.addView(splitPill, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginStart = dp(6) })
+        pillRow.addView(splitPill2, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginStart = dp(6) })
         addView(pillRow, mainLp)
 
         setOnTouchListener { _, event ->
@@ -1288,6 +1324,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             stackPeek.visibility = View.GONE
             stackPeek2.visibility = View.GONE
             splitPill.visibility = View.GONE
+            splitPill2.visibility = View.GONE
             container.minimumWidth = dp(104)
             container.minimumHeight = dp(26)
             container.setPadding(0, 0, 0, 0)
@@ -1358,36 +1395,41 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         dotsIndicator.visibility = View.GONE
         val showSplit = !isExpanded && !isAodMode && !isSysEventTop && cards.size > 1
         if (splitPillEnabled && showSplit) {
-            val sec = cards[(currentIndex + 1) % cards.size]
-            val secBytes = when (sec) {
-                is NowBarCard.Media -> sec.artBytes
-                is NowBarCard.Call -> sec.iconBytes
-                is NowBarCard.LiveApp -> sec.iconBytes
-                else -> null
-            }
-            val bmp = secBytes?.let { runCatching { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() }
-            if (bmp != null) {
-                splitPillIcon.setImageBitmap(bmp)
-            } else {
-                splitPillIcon.setImageDrawable(when (sec) {
-                    is NowBarCard.Media -> NowBarIcons.musicNote()
-                    is NowBarCard.Timer -> NowBarIcons.timer()
-                    is NowBarCard.Charging -> NowBarIcons.bolt()
-                    else -> NowBarIcons.bell()
-                })
-            }
+            bindSatelliteIcon(splitPillIcon, cards[(currentIndex + 1) % cards.size])
             if (splitPill.visibility != View.VISIBLE) {
                 splitPill.visibility = View.VISIBLE
                 splitPill.scaleX = 0.3f
                 splitPill.scaleY = 0.3f
                 splitPill.alpha = 0f
-                // SPRING_SPLIT_IN
                 springView(splitPill, androidx.dynamicanimation.animation.DynamicAnimation.SCALE_X, 1f, 260f, 0.65f)
                 springView(splitPill, androidx.dynamicanimation.animation.DynamicAnimation.SCALE_Y, 1f, 260f, 0.65f)
                 springView(splitPill, androidx.dynamicanimation.animation.DynamicAnimation.ALPHA, 1f, 320f, 0.85f)
             }
+            if (cards.size >= 3) {
+                if (cards.size == 3) {
+                    splitPill2Count.visibility = View.GONE
+                    splitPill2Icon.visibility = View.VISIBLE
+                    bindSatelliteIcon(splitPill2Icon, cards[(currentIndex + 2) % cards.size])
+                } else {
+                    splitPill2Icon.visibility = View.GONE
+                    splitPill2Count.visibility = View.VISIBLE
+                    splitPill2Count.text = "+${cards.size - 2}"
+                }
+                if (splitPill2.visibility != View.VISIBLE) {
+                    splitPill2.visibility = View.VISIBLE
+                    splitPill2.scaleX = 0.3f
+                    splitPill2.scaleY = 0.3f
+                    splitPill2.alpha = 0f
+                    springView(splitPill2, androidx.dynamicanimation.animation.DynamicAnimation.SCALE_X, 1f, 260f, 0.65f)
+                    springView(splitPill2, androidx.dynamicanimation.animation.DynamicAnimation.SCALE_Y, 1f, 260f, 0.65f)
+                    springView(splitPill2, androidx.dynamicanimation.animation.DynamicAnimation.ALPHA, 1f, 320f, 0.85f)
+                }
+            } else {
+                splitPill2.visibility = View.GONE
+            }
         } else {
             splitPill.visibility = View.GONE
+            splitPill2.visibility = View.GONE
         }
         if (!isSysEventTop && cards.size > 1 && !isSlimMini) {
             updateVerticalDots(cards.size, currentIndex)
@@ -1853,6 +1895,26 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             putExtra(NowBarActions.EXTRA_CMD, cmd)
         }
         context.sendBroadcast(intent)
+    }
+
+    private fun bindSatelliteIcon(target: android.widget.ImageView, sec: NowBarCard) {
+        val secBytes = when (sec) {
+            is NowBarCard.Media -> sec.artBytes
+            is NowBarCard.Call -> sec.iconBytes
+            is NowBarCard.LiveApp -> sec.iconBytes
+            else -> null
+        }
+        val bmp = secBytes?.let { runCatching { android.graphics.BitmapFactory.decodeByteArray(it, 0, it.size) }.getOrNull() }
+        if (bmp != null) {
+            target.setImageBitmap(bmp)
+        } else {
+            target.setImageDrawable(when (sec) {
+                is NowBarCard.Media -> NowBarIcons.musicNote()
+                is NowBarCard.Timer -> NowBarIcons.timer()
+                is NowBarCard.Charging -> NowBarIcons.bolt()
+                else -> NowBarIcons.bell()
+            })
+        }
     }
 
     private fun springView(
