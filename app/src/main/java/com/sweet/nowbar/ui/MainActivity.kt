@@ -622,7 +622,6 @@ class MainActivity : AppCompatActivity() {
         tabGeneral.addView(hideInFgSwitch)
         tabGeneral.addView(ignoreDndSwitch)
         tabGeneral.addView(hideOnShadeSwitch)
-        tabGeneral.addView(aodPeekSwitch)
         tabGeneral.addView(makeSection("اللمس والاهتزاز"))
         val invertTapSwitch = makeSwitch("عكس اللمسة (ضغطة لفتح التطبيق / مطوّلة للتوسيع)", "invert_tap_actions", false)
         val collapseOutsideSwitch = makeSwitch("إغلاق الكبسولة عند اللمس خارجها", "collapse_on_outside", true)

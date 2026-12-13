@@ -1749,7 +1749,7 @@ private var hideInDnd = false
         val isAodOrOff = !displayOn || isAodScreen
         lastIsAodScreen = isAodScreen
         val chargingAodActive = chargingOnAod && wasChargingPlugged && systemEvents && sysChargingEvents && !chargingFullDone
-        val allowAodPeek = (aodPeek || chargingAodActive) && isAodScreen && !isBouncerShowing && view.getCardCount() > 0 && !temporarilyHidden
+        val allowAodPeek = chargingAodActive && isAodScreen && !isBouncerShowing && view.getCardCount() > 0 && !temporarilyHidden
 
         val hiddenForFg = !isKeyguardShowing && isTopAppMatchingCard(ctx, view)
         val hiddenForDnd = hideInDnd && ((ctx.getSystemService(android.app.NotificationManager::class.java)?.currentInterruptionFilter ?: 1) > 1)

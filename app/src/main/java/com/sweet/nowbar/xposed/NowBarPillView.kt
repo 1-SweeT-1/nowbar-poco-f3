@@ -1265,6 +1265,10 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             visibility = View.GONE
             return
         }
+        if (isAodMode) {
+            val charging = cards.indexOfFirst { it is NowBarCard.Charging }
+            if (charging >= 0) currentIndex = charging
+        }
         if (cards.isEmpty()) {
             waveformView.setPlaying(false)
             visibility = View.VISIBLE
