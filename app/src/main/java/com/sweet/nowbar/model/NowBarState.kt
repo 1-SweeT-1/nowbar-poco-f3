@@ -146,6 +146,8 @@ object NowBarActions {
     const val EXTRA_HIDE_IN_DND = "hide_in_dnd"
     const val EXTRA_HIDE_IN_LANDSCAPE = "hide_in_landscape"
     const val EXTRA_ALWAYS_SHOW_PILL = "always_show_pill"
+    const val EXTRA_INVERT_TAP_ACTIONS = "invert_tap_actions"
+    const val EXTRA_COLLAPSE_ON_OUTSIDE = "collapse_on_outside"
     const val EXTRA_SYSTEM_EVENTS = "system_events"
     const val EXTRA_HIDE_LOCK_APPS = "hide_lock_apps"
     const val EXTRA_LOCK_ICON_MODE = "lock_icon_mode"

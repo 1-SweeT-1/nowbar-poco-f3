@@ -423,6 +423,12 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
 
         override fun onLongPress(e: MotionEvent) {
             if (replyRow.visibility == View.VISIBLE) return
+            if (invertTapActions && !isExpanded && cards.isNotEmpty()) {
+                onUserInteraction?.invoke()
+                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                toggleExpanded()
+                return
+            }
             isDraggingPosition = true
             lastRawX = e.rawX
             lastRawY = e.rawY
@@ -431,8 +437,13 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
 
         override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+            if (cards.isEmpty()) return true
             onUserInteraction?.invoke()
-            toggleExpanded()
+            if (invertTapActions && !isExpanded) {
+                openCurrentCard()
+            } else {
+                toggleExpanded()
+            }
             return true
         }
 
@@ -555,8 +566,10 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
 
         setOnTouchListener { _, event ->
             if (event.actionMasked == MotionEvent.ACTION_OUTSIDE) {
-                closeReplyBox()
-                collapse()
+                if (collapseOnOutside) {
+                    closeReplyBox()
+                    collapse()
+                }
                 return@setOnTouchListener false
             }
             if (isDraggingPosition) {
@@ -669,6 +682,17 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         if (alwaysShowPill == enabled) return
         alwaysShowPill = enabled
         render()
+    }
+
+    private var invertTapActions = false
+    private var collapseOnOutside = true
+
+    fun setInvertTapActions(enabled: Boolean) {
+        invertTapActions = enabled
+    }
+
+    fun setCollapseOnOutside(enabled: Boolean) {
+        collapseOnOutside = enabled
     }
 
     fun setAllowedVisible(allowed: Boolean) {
@@ -994,7 +1018,32 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
     }
 
+    private fun openCurrentCard() {
+        val card = cards.getOrNull(currentIndex) ?: return
+        val (pi, key, pkg) = when (card) {
+            is NowBarCard.LiveApp -> Triple(card.contentIntent, card.notifKey, card.packageName)
+            is NowBarCard.Call -> Triple(card.contentIntent, card.notifKey, card.packageName)
+            is NowBarCard.Media -> Triple(null, "", card.packageName)
+            is NowBarCard.Timer -> Triple(null, "", card.packageName)
+            else -> return
+        }
+        if (pi == null && key.isEmpty() && pkg.isEmpty()) return
+        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        closeReplyBox()
+        val handler = onOpenCardRequested
+        if (handler != null) {
+            handler.invoke(pi, key, pkg)
+        } else if (key.isNotEmpty() || pkg.isNotEmpty()) {
+            context.sendBroadcast(Intent(NowBarActions.ACTION_OPEN_LIVE_APP).apply {
+                putExtra(NowBarActions.EXTRA_NOTIF_KEY, key)
+                putExtra(NowBarActions.EXTRA_PACKAGE, pkg)
+            })
+        }
+        collapse()
+    }
+
     private fun toggleExpanded() {
+        if (cards.isEmpty()) return
         val expanding = !isExpanded
         if (!expanding) {
             closeReplyBox()

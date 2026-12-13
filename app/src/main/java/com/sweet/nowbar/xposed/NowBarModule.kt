@@ -112,6 +112,8 @@ class NowBarModule : IXposedHookLoadPackage {
 private var hideInDnd = false
     private var hideInLandscape = true
     private var alwaysShowPill = false
+    private var invertTapActions = false
+    private var collapseOnOutside = true
     private var systemEvents = true
     private var showCameraEvent = true
     private var sysBtEvents = true
@@ -863,6 +865,8 @@ private var hideInDnd = false
             hideInDnd = prefs.getBoolean("hide_in_dnd", false)
             hideInLandscape = prefs.getBoolean("hide_in_landscape", true)
             alwaysShowPill = prefs.getBoolean("always_show_pill", false)
+            invertTapActions = prefs.getBoolean("invert_tap_actions", false)
+            collapseOnOutside = prefs.getBoolean("collapse_on_outside", true)
             systemEvents = prefs.getBoolean("system_events", true)
             showCameraEvent = prefs.getBoolean("show_camera_event", true)
             sysBtEvents = prefs.getBoolean("sys_bt_events", true)
@@ -1401,6 +1405,8 @@ private var hideInDnd = false
                         hideInDnd = intent.getBooleanExtra(NowBarActions.EXTRA_HIDE_IN_DND, hideInDnd)
                         hideInLandscape = intent.getBooleanExtra(NowBarActions.EXTRA_HIDE_IN_LANDSCAPE, hideInLandscape)
                         alwaysShowPill = intent.getBooleanExtra(NowBarActions.EXTRA_ALWAYS_SHOW_PILL, alwaysShowPill)
+                        invertTapActions = intent.getBooleanExtra(NowBarActions.EXTRA_INVERT_TAP_ACTIONS, invertTapActions)
+                        collapseOnOutside = intent.getBooleanExtra(NowBarActions.EXTRA_COLLAPSE_ON_OUTSIDE, collapseOnOutside)
                         systemEvents = intent.getBooleanExtra(NowBarActions.EXTRA_SYSTEM_EVENTS, systemEvents)
                         showCameraEvent = intent.getBooleanExtra(NowBarActions.EXTRA_SHOW_CAMERA_EVENT, showCameraEvent)
                         sysBtEvents = intent.getBooleanExtra(NowBarActions.EXTRA_SYS_BT_EVENTS, sysBtEvents)
@@ -1454,6 +1460,8 @@ private var hideInDnd = false
                             .putBoolean("hide_in_dnd", hideInDnd)
                             .putBoolean("hide_in_landscape", hideInLandscape)
                             .putBoolean("always_show_pill", alwaysShowPill)
+                            .putBoolean("invert_tap_actions", invertTapActions)
+                            .putBoolean("collapse_on_outside", collapseOnOutside)
                             .putBoolean("system_events", systemEvents)
                             .putBoolean("show_camera_event", showCameraEvent)
                             .putBoolean("sys_bt_events", sysBtEvents)
@@ -1721,6 +1729,8 @@ private var hideInDnd = false
 
         applyWindowPosition()
         view.setAlwaysShowPill(isAlwaysIdlePill)
+        view.setInvertTapActions(invertTapActions)
+        view.setCollapseOnOutside(collapseOnOutside)
         view.setAllowedVisible(shouldShow)
         if (!shouldShow) {
             view.closeReplyBox()
