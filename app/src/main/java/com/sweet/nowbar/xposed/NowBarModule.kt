@@ -623,7 +623,8 @@ private var hideInDnd = false
                             XposedBridge.log("NowBar/IND: [$indText]")
                         }
                         if (shouldHideRomChargingText(indText)) {
-                            param.result = null
+                            val idx = param.args.indexOfFirst { it is CharSequence }
+                            if (idx >= 0) param.args[idx] = "" else param.result = null
                             return
                         }
                         handleIndicationText(indText, param, true)
