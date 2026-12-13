@@ -1437,7 +1437,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             compactTitle.maxWidth = dp(168)
             compactSub.maxWidth = dp(168)
         }
-        val followLight = pillTheme == 3 && isSystemLightTheme() && !isSlimMini
+        val followLight = false
         compactTitle.setTextColor(if (followLight) Color.parseColor("#14161D") else Color.WHITE)
         compactSub.setTextColor(if (followLight) Color.parseColor("#B314161D") else Color.parseColor("#B3FFFFFF"))
         expandedInfoText.setTextColor(if (followLight) Color.parseColor("#E614161D") else Color.parseColor("#E6FFFFFF"))
@@ -1449,24 +1449,24 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         if (showPeek1) {
             val nextCard = cards.getOrNull((currentIndex + 1) % cards.size)
             (stackPeek.background as? GradientDrawable)?.setColor(cardPeekBaseColor(nextCard))
-            stackPeek.alpha = 0.72f
+            stackPeek.alpha = 0.80f
             stackPeek.scaleX = 0.96f
         }
         if (showPeek2) {
             val nextCard2 = cards.getOrNull((currentIndex + 2) % cards.size)
             (stackPeek2.background as? GradientDrawable)?.setColor(cardPeekBaseColor(nextCard2))
-            stackPeek2.alpha = 0.42f
+            stackPeek2.alpha = 0.48f
             stackPeek2.scaleX = 0.91f
         }
         (pillRow.layoutParams as? LayoutParams)?.let { lp ->
-            val targetBottom = dp(if (showPeek2) 10 else if (showPeek1) 6 else 2)
+            val targetBottom = dp(if (showPeek2) 14 else if (showPeek1) 8 else 2)
             if (lp.bottomMargin != targetBottom) {
                 lp.bottomMargin = targetBottom
                 pillRow.layoutParams = lp
             }
         }
         dotsIndicator.visibility = View.GONE
-        val showSplit = !isExpanded && !isAodMode && !isSysEventTop && cards.size > 1
+        val showSplit = isSlimMini && !isExpanded && !isAodMode && !isSysEventTop && cards.size > 1
         if (splitPillEnabled && showSplit) {
             bindSatelliteIcon(splitPillIcon, cards[(currentIndex + 1) % cards.size])
             if (splitPill.visibility != View.VISIBLE) {

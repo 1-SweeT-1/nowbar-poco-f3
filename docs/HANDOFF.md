@@ -20,6 +20,6 @@
 
 ## Next Steps
 1. Install the latest GitHub Actions APK (`Build NowBar APK`), restart SystemUI, and verify:
-   - Lock screen shows full card (`compactSub`) + subtle `stackPeek`/`stackPeek2` + proper `pivotY`.
-   - Test Lab charging/system events stay visible for 10s even if locking the screen right after tap.
-   - Satellite `Pull & Merge` swap rebounds cleanly without snapping.
+   - Lock screen shows crisp **white** text on the black pill (fixed dark-on-black `followLight` bug).
+   - Lock screen hides `splitPill`/`splitPill2` and shows clean centered `stackPeek`/`stackPeek2` glass deck (`14dp`/`8dp`).
+   - Home screen keeps `splitPill`/`splitPill2` with `Pull & Merge` swap.
