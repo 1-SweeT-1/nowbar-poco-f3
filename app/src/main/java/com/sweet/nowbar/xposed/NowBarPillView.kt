@@ -1522,11 +1522,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             splitPill.visibility = View.GONE
             splitPill2.visibility = View.GONE
         }
-        if (!isSysEventTop && cards.size > 1 && !isSlimMini) {
-            updateVerticalDots(cards.size, currentIndex)
-        } else {
-            verticalDots.visibility = View.GONE
-        }
+        verticalDots.visibility = View.GONE
         // Slim bottom progress bar for collapsed Media / Charging cards
         if (!isExpanded && !isSlimMini && card is NowBarCard.Media && card.durationMs > 0L) {
             miniProgressBar.progress = ((card.positionMs * 100L) / card.durationMs).toInt().coerceIn(0, 100)

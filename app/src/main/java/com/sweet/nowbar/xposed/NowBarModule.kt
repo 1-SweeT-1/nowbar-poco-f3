@@ -504,21 +504,28 @@ private var hideInDnd = false
                 })
                 shadeHooksMatched++
                 matchedHookTags.add("Doze")
-                if (shadeHooksMatched == 0) {
-                    SafeHook.hookAllMethods(classLoader, nswciName, "apply", object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            val st = param.args.firstOrNull() ?: return
-                            val panelExp = runCatching { XposedHelpers.getBooleanField(st, "panelExpanded") }.getOrDefault(false)
-                            val qsExp = runCatching { XposedHelpers.getBooleanField(st, "qsExpanded") }.getOrDefault(false)
-                            val newVal = panelExp || qsExp
-                            if (isShadeWinExpanded != newVal) {
-                                isShadeWinExpanded = newVal
-                                mainHandler.post { updateVisibility() }
-                            }
+                SafeHook.hookAllMethods(classLoader, nswciName, "apply", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val st = param.args.firstOrNull() ?: return
+                        val panelExp = runCatching { XposedHelpers.getBooleanField(st, "panelExpanded") }.getOrDefault(false)
+                        val qsExp = runCatching { XposedHelpers.getBooleanField(st, "qsExpanded") }.getOrDefault(false)
+                        val bouncer = runCatching { XposedHelpers.getBooleanField(st, "bouncerShowing") }.getOrDefault(false)
+                        val newVal = panelExp || qsExp
+                        var changed = false
+                        if (isShadeWinExpanded != newVal) {
+                            isShadeWinExpanded = newVal
+                            changed = true
                         }
-                    })
-                    shadeHooksMatched++
-                }
+                        if (bouncer && !isBouncerShowing) {
+                            isBouncerShowing = true
+                            changed = true
+                        }
+                        if (changed) {
+                            mainHandler.post { updateVisibility() }
+                        }
+                    }
+                })
+                shadeHooksMatched++
             }
 
             val sciName = "com.android.systemui.shade.ShadeControllerImpl"
@@ -890,8 +897,14 @@ private var hideInDnd = false
                             runCatching { wm.updateViewLayout(this, lp) }
                         } else {
                             wasImeVisible = false
-                            runCatching { wm.updateViewLayout(this, lp) }
+                            lastLpY = Int.MIN_VALUE
                             applyWindowPosition()
+                            mainHandler.postDelayed({
+                                if (!isReplyFocusActive) {
+                                    lastLpY = Int.MIN_VALUE
+                                    applyWindowPosition()
+                                }
+                            }, 240L)
                         }
                     }
                 }

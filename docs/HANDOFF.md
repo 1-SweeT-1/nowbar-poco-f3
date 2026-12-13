@@ -1,7 +1,12 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.2.2`** on branch `main`
+- Release: **`v1.2.3`** on branch `main`
+- **`NowBarModule.kt`**:
+  - Removed dead `if (shadeHooksMatched == 0)` guard so `NotificationShadeWindowControllerImpl.apply` actually hooks and hides the pill whenever QS/Notification Shade opens (and catches `bouncerShowing`).
+  - Forced `lastLpY = Int.MIN_VALUE` + delayed `applyWindowPosition()` (`240ms`) on `onFocusRequested(false)` so the card always drops back down after sending a reply.
+- **`NowBarPillView.kt`**:
+  - Hid redundant `verticalDots` inside the pill so Arabic text never gets overlapped on the right edge (`stackPeek` already signals stacked cards).
 - **`NowBarPillView.kt`**:
   - Centered satellites symmetrically around the punch-hole camera: **`splitPill` (left) — `container` (center) — `splitPill2` (right)** with uniform `6dp` spacing.
   - Added `sameAppIndices(pkg)` and `stepSameApp(indices, forward)`: expanded `‹`/`›` arrows now appear **only** when the same app has 2+ cards (Call/LiveApp), and navigate strictly within that app's cards. Removed `‹`/`›` from Charging.
