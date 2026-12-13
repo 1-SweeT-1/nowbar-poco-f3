@@ -324,48 +324,10 @@ private var hideInDnd = false
                 XposedBridge.log("NowBar: KeyguardStateControllerImpl hooks requested via SafeHook (occlusion + unlock)")
             }
 
-            val bouncerClass = XposedHelpers.findClassIfExists(
-                "com.android.systemui.statusbar.phone.StatusBarKeyguardViewManager",
-                classLoader
-            )
-            if (bouncerClass != null) {
+            val bouncerName = "com.android.systemui.statusbar.phone.StatusBarKeyguardViewManager"
+            if (XposedHelpers.findClassIfExists(bouncerName, classLoader) != null) {
                 for (method in listOf("showPrimaryBouncer", "showBouncer")) {
-                    runCatching {
-                        XposedBridge.hookAllMethods(bouncerClass, method, object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                if (!isBouncerShowing) {
-                                    isBouncerShowing = true
-                                    mainHandler.post { updateVisibility() }
-                                }
-                            }
-                        })
-                    }
-                }
-                for (method in listOf("hideBouncer", "onKeyguardFadedAway", "reset")) {
-                    runCatching {
-                        XposedBridge.hookAllMethods(bouncerClass, method, object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                val showing = runCatching {
-                                    XposedHelpers.callMethod(param.thisObject, "primaryBouncerIsOrWillBeShowing") as? Boolean
-                                }.getOrNull() ?: false
-                                if (isBouncerShowing != showing) {
-                                    isBouncerShowing = showing
-                                    mainHandler.post { updateVisibility() }
-                                }
-                            }
-                        })
-                    }
-                }
-                XposedBridge.log("NowBar: Hooked StatusBarKeyguardViewManager for PIN/Bouncer hide")
-            }
-
-            val secContainer = XposedHelpers.findClassIfExists(
-                "com.android.keyguard.KeyguardSecurityContainerController",
-                classLoader
-            )
-            if (secContainer != null) {
-                runCatching {
-                    XposedBridge.hookAllMethods(secContainer, "startAppearAnimation", object : XC_MethodHook() {
+                    SafeHook.hookAllMethods(classLoader, bouncerName, method, object : XC_MethodHook() {
                         override fun afterHookedMethod(param: MethodHookParam) {
                             if (!isBouncerShowing) {
                                 isBouncerShowing = true
@@ -374,16 +336,40 @@ private var hideInDnd = false
                         }
                     })
                 }
-                runCatching {
-                    XposedBridge.hookAllMethods(secContainer, "startDisappearAnimation", object : XC_MethodHook() {
+                for (method in listOf("hideBouncer", "onKeyguardFadedAway", "reset")) {
+                    SafeHook.hookAllMethods(classLoader, bouncerName, method, object : XC_MethodHook() {
                         override fun afterHookedMethod(param: MethodHookParam) {
-                            if (isBouncerShowing) {
-                                isBouncerShowing = false
+                            val showing = runCatching {
+                                XposedHelpers.callMethod(param.thisObject, "primaryBouncerIsOrWillBeShowing") as? Boolean
+                            }.getOrNull() ?: false
+                            if (isBouncerShowing != showing) {
+                                isBouncerShowing = showing
                                 mainHandler.post { updateVisibility() }
                             }
                         }
                     })
                 }
+                XposedBridge.log("NowBar: StatusBarKeyguardViewManager hooks requested via SafeHook (PIN/Bouncer hide)")
+            }
+
+            val secContainerName = "com.android.keyguard.KeyguardSecurityContainerController"
+            if (XposedHelpers.findClassIfExists(secContainerName, classLoader) != null) {
+                SafeHook.hookAllMethods(classLoader, secContainerName, "startAppearAnimation", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        if (!isBouncerShowing) {
+                            isBouncerShowing = true
+                            mainHandler.post { updateVisibility() }
+                        }
+                    }
+                })
+                SafeHook.hookAllMethods(classLoader, secContainerName, "startDisappearAnimation", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        if (isBouncerShowing) {
+                            isBouncerShowing = false
+                            mainHandler.post { updateVisibility() }
+                        }
+                    }
+                })
             }
 
             val shadeMgr = XposedHelpers.findClassIfExists(
