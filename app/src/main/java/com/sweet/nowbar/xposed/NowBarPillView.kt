@@ -663,6 +663,14 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         render()
     }
 
+    private var alwaysShowPill = false
+
+    fun setAlwaysShowPill(enabled: Boolean) {
+        if (alwaysShowPill == enabled) return
+        alwaysShowPill = enabled
+        render()
+    }
+
     fun setAllowedVisible(allowed: Boolean) {
         if (allowedVisible == allowed) return
         allowedVisible = allowed
@@ -1172,11 +1180,27 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     }
 
     private fun render() {
-        if (!allowedVisible || cards.isEmpty()) {
+        if (!allowedVisible || (cards.isEmpty() && (!alwaysShowPill || isAodMode))) {
             waveformView.setPlaying(false)
             visibility = View.GONE
             return
         }
+        if (cards.isEmpty()) {
+            waveformView.setPlaying(false)
+            visibility = View.VISIBLE
+            compactRow.visibility = View.GONE
+            expandedSection.visibility = View.GONE
+            stackPeek.visibility = View.GONE
+            stackPeek2.visibility = View.GONE
+            splitPill.visibility = View.GONE
+            container.minimumWidth = dp(104)
+            container.minimumHeight = dp(26)
+            container.setPadding(0, 0, 0, 0)
+            container.background = createPillBackground(false, Color.BLACK)
+            return
+        }
+        compactRow.visibility = View.VISIBLE
+        container.minimumHeight = 0
         val wasHidden = visibility != View.VISIBLE
         visibility = View.VISIBLE
         if (wasHidden) {
