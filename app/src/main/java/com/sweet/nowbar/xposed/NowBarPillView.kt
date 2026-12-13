@@ -195,8 +195,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             if (cards.size > 1) {
                 onUserInteraction?.invoke()
                 doHaptic(HapticFeedbackConstants.CLOCK_TICK)
-                currentIndex = (currentIndex + 1) % cards.size
-                animateCardSwitch(true)
+                animateSatelliteSwap(this, (currentIndex + 1) % cards.size)
             }
         }
     }
@@ -215,8 +214,8 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             if (cards.size > 2) {
                 onUserInteraction?.invoke()
                 doHaptic(HapticFeedbackConstants.CLOCK_TICK)
-                currentIndex = if (cards.size == 3) (currentIndex + 2) % cards.size else (currentIndex + 1) % cards.size
-                animateCardSwitch(true)
+                val targetIdx = if (cards.size == 3) (currentIndex + 2) % cards.size else (currentIndex + 1) % cards.size
+                animateSatelliteSwap(this, targetIdx)
             }
         }
     }
@@ -1243,6 +1242,69 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
     }
 
+    // Combined Horizontal Swap + Pull & Merge for satellite capsules (splitPill / splitPill2).
+    private fun animateSatelliteSwap(dot: View, targetIndex: Int) {
+        val scale = SpringTokens.durationScale(romAnimScale, animSpeedPct, isPowerSaveMode)
+        val outMs = (130L * scale).toLong().coerceAtLeast(0L)
+        val inMs = (220L * scale).toLong().coerceAtLeast(0L)
+        val shift = dp(18).toFloat()
+
+        dot.animate().cancel()
+        compactRow.animate().cancel()
+        container.animate().cancel()
+
+        dot.animate()
+            .translationX(-dp(36).toFloat())
+            .scaleX(0.75f)
+            .scaleY(0.75f)
+            .alpha(0f)
+            .setDuration(outMs)
+            .setInterpolator(SpringTokens.EASE_DROP)
+            .start()
+        container.animate()
+            .scaleX(1.045f)
+            .scaleY(1.045f)
+            .setDuration(outMs)
+            .setInterpolator(SpringTokens.EASE_OUT)
+            .start()
+        compactRow.animate()
+            .translationX(shift)
+            .alpha(0f)
+            .setDuration(outMs)
+            .setInterpolator(SpringTokens.EASE_OUT)
+            .withEndAction {
+                currentIndex = targetIndex.coerceIn(0, (cards.size - 1).coerceAtLeast(0))
+                render()
+                compactRow.translationX = -shift
+                compactRow.alpha = 0f
+                compactRow.animate()
+                    .translationX(0f)
+                    .alpha(1f)
+                    .setDuration(inMs)
+                    .setInterpolator(SpringTokens.EASE_OUT)
+                    .start()
+                container.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .setDuration(inMs)
+                    .setInterpolator(SpringTokens.overshoot(springBouncePct, base = 0.35f, range = 0.65f))
+                    .start()
+                dot.translationX = dp(10).toFloat()
+                dot.scaleX = 0.55f
+                dot.scaleY = 0.55f
+                dot.alpha = 0f
+                dot.animate()
+                    .translationX(0f)
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .alpha(1f)
+                    .setDuration(inMs)
+                    .setInterpolator(SpringTokens.overshoot(springBouncePct, base = 0.40f, range = 0.70f))
+                    .start()
+            }
+            .start()
+    }
+
     private fun animateCardSwitch(forward: Boolean) {
         val scale = SpringTokens.durationScale(romAnimScale, animSpeedPct, isPowerSaveMode)
         val outMs = (100L * scale).toLong().coerceAtLeast(0L)
@@ -1379,14 +1441,17 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         if (showPeek1) {
             val nextCard = cards.getOrNull((currentIndex + 1) % cards.size)
             (stackPeek.background as? GradientDrawable)?.setColor(cardPeekBaseColor(nextCard))
+            stackPeek.alpha = 0.72f
+            stackPeek.scaleX = 0.96f
         }
         if (showPeek2) {
             val nextCard2 = cards.getOrNull((currentIndex + 2) % cards.size)
             (stackPeek2.background as? GradientDrawable)?.setColor(cardPeekBaseColor(nextCard2))
-            stackPeek2.alpha = 0.65f
+            stackPeek2.alpha = 0.42f
+            stackPeek2.scaleX = 0.91f
         }
         (pillRow.layoutParams as? LayoutParams)?.let { lp ->
-            val targetBottom = dp(if (showPeek2) 15 else if (showPeek1) 8 else 2)
+            val targetBottom = dp(if (showPeek2) 10 else if (showPeek1) 6 else 2)
             if (lp.bottomMargin != targetBottom) {
                 lp.bottomMargin = targetBottom
                 pillRow.layoutParams = lp
