@@ -1,7 +1,10 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.2.1`** on branch `main`
+- Release: **`v1.2.2`** on branch `main`
+- **`NowBarPillView.kt`**:
+  - Centered satellites symmetrically around the punch-hole camera: **`splitPill` (left) — `container` (center) — `splitPill2` (right)** with uniform `6dp` spacing.
+  - Added `sameAppIndices(pkg)` and `stepSameApp(indices, forward)`: expanded `‹`/`›` arrows now appear **only** when the same app has 2+ cards (Call/LiveApp), and navigate strictly within that app's cards. Removed `‹`/`›` from Charging.
 - **`NowBarPillView.kt` (Cohesive Visual Polish)**:
   - Fixed empty black gap in `isSlimMini` (`minimumWidth` lowered from `144/168/216dp` to `96dp`, uniform `32dp` height matching satellites).
   - Unified `createMediaGradientBackground` with `createPillBackground` and tinted `splitPill`/`splitPill2` with `createSatelliteBackground(cardBrandColor(...))` so every pill and bubble shares the exact same glass + specular rim recipe.

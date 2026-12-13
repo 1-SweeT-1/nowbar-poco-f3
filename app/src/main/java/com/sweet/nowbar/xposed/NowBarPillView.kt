@@ -599,8 +599,8 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         ).apply {
             bottomMargin = dp(15)
         }
+        pillRow.addView(splitPill, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginEnd = dp(6) })
         pillRow.addView(container, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
-        pillRow.addView(splitPill, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginStart = dp(6) })
         pillRow.addView(splitPill2, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginStart = dp(6) })
         addView(pillRow, mainLp)
 
@@ -1612,11 +1612,11 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 expandedInfoText.visibility = View.GONE
 
                 controlsRow.removeAllViews()
-                if (cards.size > 1) {
+                val sameCall = sameAppIndices(card.packageName)
+                if (sameCall.size > 1) {
                     controlsRow.addView(createTextChip("‹") {
                         closeReplyBox()
-                        currentIndex = (currentIndex - 1 + cards.size) % cards.size
-                        animateCardSwitch(false)
+                        stepSameApp(sameCall, false)
                     })
                 }
                 controlsRow.addView(createTextChip("فتح المكالمة") {
@@ -1632,11 +1632,10 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     }
                     collapse()
                 })
-                if (cards.size > 1) {
+                if (sameCall.size > 1) {
                     controlsRow.addView(createTextChip("›") {
                         closeReplyBox()
-                        currentIndex = (currentIndex + 1) % cards.size
-                        animateCardSwitch(true)
+                        stepSameApp(sameCall, true)
                     })
                 }
                 autoCollapseHandler.postDelayed(callTickRunnable, 1000L)
@@ -1738,18 +1737,6 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 expandedInfoText.visibility = if (fullDetails.isNotBlank()) View.VISIBLE else View.GONE
 
                 controlsRow.removeAllViews()
-                if (cards.size > 1) {
-                    controlsRow.addView(createTextChip("‹") {
-                        closeReplyBox()
-                        currentIndex = (currentIndex - 1 + cards.size) % cards.size
-                        animateCardSwitch(false)
-                    })
-                    controlsRow.addView(createTextChip("›") {
-                        closeReplyBox()
-                        currentIndex = (currentIndex + 1) % cards.size
-                        animateCardSwitch(true)
-                    })
-                }
                 if (!wasChargingActive) {
                     wasChargingActive = true
                     playChargingPop()
@@ -1858,11 +1845,11 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 }
 
                 controlsRow.removeAllViews()
-                if (cards.size > 1) {
+                val sameLive = sameAppIndices(card.packageName)
+                if (sameLive.size > 1) {
                     controlsRow.addView(createTextChip("‹") {
                         closeReplyBox()
-                        currentIndex = (currentIndex - 1 + cards.size) % cards.size
-                        animateCardSwitch(false)
+                        stepSameApp(sameLive, false)
                     })
                 }
                 if (card.hasReply && !isPrivacyLocked) {
@@ -1902,11 +1889,10 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     }
                     controlsRow.addView(otpBtn)
                 }
-                if (cards.size > 1) {
+                if (sameLive.size > 1) {
                     controlsRow.addView(createTextChip("›") {
                         closeReplyBox()
-                        currentIndex = (currentIndex + 1) % cards.size
-                        animateCardSwitch(true)
+                        stepSameApp(sameLive, true)
                     })
                 }
             }
@@ -2108,6 +2094,27 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             diffMin < 60L -> "منذ ${diffMin}د"
             else -> "منذ ${diffMin / 60L}س"
         }
+    }
+
+    private fun sameAppIndices(pkg: String): List<Int> {
+        if (pkg.isBlank()) return emptyList()
+        return cards.mapIndexedNotNull { idx, c ->
+            val p = when (c) {
+                is NowBarCard.Call -> c.packageName
+                is NowBarCard.LiveApp -> c.packageName
+                is NowBarCard.Media -> c.packageName
+                is NowBarCard.Timer -> c.packageName
+                else -> ""
+            }
+            if (p == pkg) idx else null
+        }
+    }
+
+    private fun stepSameApp(indices: List<Int>, forward: Boolean) {
+        if (indices.size <= 1) return
+        val pos = indices.indexOf(currentIndex).coerceAtLeast(0)
+        currentIndex = indices[(pos + if (forward) 1 else -1 + indices.size) % indices.size]
+        animateCardSwitch(forward)
     }
 
     private fun cardBrandColor(card: NowBarCard): Int = when (card) {
