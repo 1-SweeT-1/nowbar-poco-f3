@@ -837,7 +837,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
         ObjectAnimator.ofInt(mediaProgressBar, "progress", mediaProgressBar.progress, clamped).apply {
             duration = 280L
-            interpolator = if (expanding && springBouncePct > 5) OvershootInterpolator(0.45f + (springBouncePct / 100f) * 1.15f) else oneUiInterpolator
+            interpolator = oneUiInterpolator
             start()
         }
     }
