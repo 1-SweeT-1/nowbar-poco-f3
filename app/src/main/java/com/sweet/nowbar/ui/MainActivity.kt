@@ -555,8 +555,6 @@ class MainActivity : AppCompatActivity() {
         makeIntSlider(tabPosition, "إزاحة رأسية لـ Face ID", "faceid_offset_y", 0, 80, 38, "dp")
 
         val edgeGlowSwitch = makeSwitch("توهّج الحافة الديناميكي (Edge Glow)", "edge_glow", true)
-        val dSw=makeSwitch("DND Hide","hide_in_dnd",false
-val fSw=makeSwitch("Fullscreen Hide","hide_in_fg",true
 tabAppearance.addView(edgeGlowSwitch)
         tabAppearance.addView(makeSection("المظهر والأنيميشن"))
         tabAppearance.addView(themeBtn)
