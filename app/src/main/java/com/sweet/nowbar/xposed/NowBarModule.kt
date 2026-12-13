@@ -117,6 +117,7 @@ private var hideInDnd = false
     private var sysChargingEvents = true
     private var splitPillEnabled = true
     private var pillHaptics = true
+    private var lockPositionDrag = false
     private var systemEvents = true
     private var showCameraEvent = true
     private var sysBtEvents = true
@@ -873,6 +874,7 @@ private var hideInDnd = false
             sysChargingEvents = prefs.getBoolean("sys_charging_events", true)
             splitPillEnabled = prefs.getBoolean("split_pill_enabled", true)
             pillHaptics = prefs.getBoolean("pill_haptics", true)
+            lockPositionDrag = prefs.getBoolean("lock_position_drag", false)
             systemEvents = prefs.getBoolean("system_events", true)
             showCameraEvent = prefs.getBoolean("show_camera_event", true)
             sysBtEvents = prefs.getBoolean("sys_bt_events", true)
@@ -1026,18 +1028,29 @@ private var hideInDnd = false
                 onPositionDragged = { dx, dy, finished ->
                     val lp = windowParams
                     if (lp != null) {
+                        val density = resources.displayMetrics.density
                         lp.x += dx
-                        val isBottom = isKeyguardShowing || !homeTop
+                        val isBottom = isKeyguardShowing || (!statusBarPill && !homeTop)
                         lp.y = if (isBottom) lp.y - dy else lp.y + dy
+                        lastLpX = lp.x
+                        lastLpY = lp.y
                         runCatching { wm.updateViewLayout(this, lp) }
                         if (finished) {
                             if (isKeyguardShowing) {
                                 lockX = lp.x
                                 lockY = lp.y
                                 prefs.edit().putInt("lock_x", lockX).putInt("lock_y", lockY).apply()
+                            } else if (statusBarPill) {
+                                val baseTop = if (showAsNotch) 0 else 6
+                                homeOffsetX = (lp.x / density).toInt().coerceIn(-60, 60)
+                                homeOffsetY = ((lp.y / density) - baseTop).toInt().coerceIn(-15, 40)
+                                prefs.edit()
+                                    .putInt("home_offset_x", homeOffsetX)
+                                    .putInt("home_offset_y", homeOffsetY)
+                                    .apply()
                             } else {
-                                homeX = lp.x
-                                homeY = lp.y
+                                homeX = lp.x - (homeOffsetX * density).toInt()
+                                homeY = lp.y - (homeOffsetY * density).toInt()
                                 prefs.edit().putInt("home_x", homeX).putInt("home_y", homeY).apply()
                             }
                         }
@@ -1416,6 +1429,8 @@ private var hideInDnd = false
                         sysChargingEvents = intent.getBooleanExtra(NowBarActions.EXTRA_SYS_CHARGING_EVENTS, sysChargingEvents)
                         splitPillEnabled = intent.getBooleanExtra(NowBarActions.EXTRA_SPLIT_PILL_ENABLED, splitPillEnabled)
                         pillHaptics = intent.getBooleanExtra(NowBarActions.EXTRA_PILL_HAPTICS, pillHaptics)
+                        lockPositionDrag = intent.getBooleanExtra(NowBarActions.EXTRA_LOCK_POSITION_DRAG, lockPositionDrag)
+                        homeX = intent.getIntExtra(NowBarActions.EXTRA_HOME_X, homeX)
                         systemEvents = intent.getBooleanExtra(NowBarActions.EXTRA_SYSTEM_EVENTS, systemEvents)
                         showCameraEvent = intent.getBooleanExtra(NowBarActions.EXTRA_SHOW_CAMERA_EVENT, showCameraEvent)
                         sysBtEvents = intent.getBooleanExtra(NowBarActions.EXTRA_SYS_BT_EVENTS, sysBtEvents)
@@ -1474,6 +1489,8 @@ private var hideInDnd = false
                             .putBoolean("sys_charging_events", sysChargingEvents)
                             .putBoolean("split_pill_enabled", splitPillEnabled)
                             .putBoolean("pill_haptics", pillHaptics)
+                            .putBoolean("lock_position_drag", lockPositionDrag)
+                            .putInt("home_x", homeX)
                             .putBoolean("system_events", systemEvents)
                             .putBoolean("show_camera_event", showCameraEvent)
                             .putBoolean("sys_bt_events", sysBtEvents)
@@ -1569,16 +1586,17 @@ private var hideInDnd = false
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                     lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
                 }
-                lp.y = 0
+                lp.y = ((baseTop + homeOffsetY) * density).toInt().coerceAtLeast(0)
             } else {
+                val density = view.resources.displayMetrics.density
                 lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 lp.gravity = if (homeTop) {
                     Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 } else {
                     Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                 }
-                lp.x = homeX
-                lp.y = homeY
+                lp.x = homeX + (homeOffsetX * density).toInt()
+                lp.y = homeY + (homeOffsetY * density).toInt()
             }
             if (lp.gravity != lastLpGravity || lp.x != lastLpX || lp.y != lastLpY || lp.flags != lastLpFlags) {
                 lastLpGravity = lp.gravity
@@ -1745,6 +1763,7 @@ private var hideInDnd = false
         view.setCollapseOnOutside(collapseOnOutside)
         view.setSplitPillEnabled(splitPillEnabled)
         view.setPillHaptics(pillHaptics)
+        view.setLockPositionDrag(lockPositionDrag)
         if (!systemEvents || !sysChargingEvents) view.removeCard("charging")
         view.setAllowedVisible(shouldShow)
         if (!shouldShow) {

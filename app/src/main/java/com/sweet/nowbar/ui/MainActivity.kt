@@ -366,17 +366,21 @@ class MainActivity : AppCompatActivity() {
             minVal: Int,
             maxVal: Int,
             defaultVal: Int,
-            suffix: String
-        ) {
+            suffix: String,
+            formatter: ((Int) -> String)? = null
+        ): (Int) -> Unit {
+            val fmt: (Int) -> String = formatter ?: { v -> "$v$suffix" }
             val cur = prefs.getInt(key, defaultVal).coerceIn(minVal, maxVal)
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.VERTICAL
                 tag = "ios_slider_row"
                 setPadding(0, dp(8), 0, dp(8))
+                layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
             }
             val topRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
             }
             val lbl = TextView(this).apply {
                 text = titlePrefix
@@ -385,7 +389,7 @@ class MainActivity : AppCompatActivity() {
                 layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
             }
             val valLbl = TextView(this).apply {
-                text = "$cur$suffix"
+                text = fmt(cur)
                 textSize = 13.5f
                 tag = "ios_keep_color"
                 setTextColor(Color.parseColor("#0A84FF"))
@@ -412,7 +416,7 @@ class MainActivity : AppCompatActivity() {
                     val np = (bar.progress + delta).coerceIn(0, maxVal - minVal)
                     bar.progress = np
                     val v = minVal + np
-                    valLbl.text = "$v$suffix"
+                    valLbl.text = fmt(v)
                     prefs.edit().putInt(key, v).apply()
                     pushSettings()
                 }
@@ -428,7 +432,7 @@ class MainActivity : AppCompatActivity() {
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(seekBar: SeekBar?, p: Int, fromUser: Boolean) {
                         val v = minVal + p
-                        valLbl.text = "$v$suffix"
+                        valLbl.text = fmt(v)
                         if (fromUser) prefs.edit().putInt(key, v).apply()
                     }
                     override fun onStartTrackingTouch(seekBar: SeekBar?) {}
@@ -440,6 +444,7 @@ class MainActivity : AppCompatActivity() {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = android.view.Gravity.CENTER_VERTICAL
                 setPadding(0, dp(6), 0, 0)
+                layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
                 addView(stepBtn("-", -1))
                 addView(bar)
                 addView(stepBtn("+", 1))
@@ -447,6 +452,11 @@ class MainActivity : AppCompatActivity() {
             row.addView(topRow)
             row.addView(ctrlRow)
             container.addView(row)
+            return { newVal: Int ->
+                val clamped = newVal.coerceIn(minVal, maxVal)
+                bar.progress = clamped - minVal
+                valLbl.text = fmt(clamped)
+            }
         }
 
         fun makeIosCard(): LinearLayout = LinearLayout(this).apply {
@@ -615,19 +625,112 @@ class MainActivity : AppCompatActivity() {
         tabPosition.addView(alwaysShowPillSwitch)
         tabPosition.addView(hideInLandscapeSwitch)
         tabPosition.addView(miniSizeBtn)
-        makeIntSlider(tabPosition, "الموضع الأفقي (X)", "home_offset_x", -60, 60, 0, "dp")
-        makeIntSlider(tabPosition, "الموضع الرأسي (Y)", "home_offset_y", -15, 40, 0, "dp")
+        val setOffsetX = makeIntSlider(tabPosition, "الموضع الأفقي (X)", "home_offset_x", -60, 60, 0, "dp")
+        val setOffsetY = makeIntSlider(tabPosition, "الموضع الرأسي (Y)", "home_offset_y", -15, 40, 0, "dp")
         makeIntSlider(tabPosition, "تدوير الحواف (Edge Rounding)", "edge_rounding", 20, 100, 100, "%")
         makeIntSlider(tabPosition, "عرض الكارت الموسّع", "max_width_pct", 70, 100, 100, "%")
-        tabPosition.addView(scaleLabel)
-        tabPosition.addView(scaleBar)
+        val scaleRow = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            tag = "ios_slider_row"
+            setPadding(0, dp(8), 0, dp(8))
+            layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        val scaleTopRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+        }
+        val scaleTitleLbl = TextView(this).apply {
+            text = "حجم الكبسولة"
+            textSize = 14f
+            setTextColor(Color.parseColor("#F5F5F7"))
+            layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val scaleValLbl = TextView(this).apply {
+            text = String.format(java.util.Locale.US, "%.2fx", prefs.getFloat("pill_scale", 1.0f))
+            textSize = 13.5f
+            tag = "ios_keep_color"
+            setTextColor(Color.parseColor("#0A84FF"))
+            typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+        }
+        scaleTopRow.addView(scaleTitleLbl)
+        scaleTopRow.addView(scaleValLbl)
+        fun scaleStepBtn(sym: String, delta: Int) = TextView(this).apply {
+            text = sym
+            textSize = 15f
+            gravity = android.view.Gravity.CENTER
+            tag = "ios_keep_color"
+            setTextColor(Color.parseColor("#0A84FF"))
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.parseColor("#2C2C2E"))
+                setStroke(dp(1), Color.parseColor("#3A3A3C"))
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(28), dp(28))
+            setOnClickListener {
+                val np = (scaleBar.progress + delta).coerceIn(0, 40)
+                scaleBar.progress = np
+                val sc = 0.80f + (np / 100f)
+                scaleValLbl.text = String.format(java.util.Locale.US, "%.2fx", sc)
+                prefs.edit().putFloat("pill_scale", sc).apply()
+                pushSettings()
+            }
+        }
+        scaleBar.layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+            marginStart = dp(6)
+            marginEnd = dp(6)
+        }
+        scaleBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, p: Int, fromUser: Boolean) {
+                val sc = 0.80f + (p / 100f)
+                scaleValLbl.text = String.format(java.util.Locale.US, "%.2fx", sc)
+                if (fromUser) prefs.edit().putFloat("pill_scale", sc).apply()
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) { pushSettings() }
+        })
+        val scaleCtrlRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = android.view.Gravity.CENTER_VERTICAL
+            setPadding(0, dp(6), 0, 0)
+            layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT)
+            addView(scaleStepBtn("-", -5))
+            addView(scaleBar)
+            addView(scaleStepBtn("+", 5))
+        }
+        scaleRow.addView(scaleTopRow)
+        scaleRow.addView(scaleCtrlRow)
+        tabPosition.addView(scaleRow)
+        val lockDragSwitch = makeSwitch("قفل سحب الكبسولة بالضغط المطوّل", "lock_position_drag", false)
+        tabPosition.addView(lockDragSwitch)
+        val resetCamPosBtn = MaterialButton(this).apply {
+            text = "إعادة التموضع لموضع الكاميرا (الافتراضي)"
+            setOnClickListener {
+                prefs.edit()
+                    .putInt("home_offset_x", 0)
+                    .putInt("home_offset_y", 0)
+                    .putInt("home_x", 0)
+                    .putInt("home_y", 12)
+                    .putFloat("pill_scale", 1.0f)
+                    .apply()
+                setOffsetX(0)
+                setOffsetY(0)
+                scaleBar.progress = 20
+                scaleValLbl.text = "1.00x"
+                pushSettings()
+                Toast.makeText(this@MainActivity, "تمت إعادة الكبسولة لموضع الكاميرا الافتراضي", Toast.LENGTH_SHORT).show()
+            }
+        }
+        tabPosition.addView(resetCamPosBtn)
         tabPosition.addView(makeSection("كبسولة Face ID حول الكاميرا"))
         makeIntSlider(tabPosition, "حجم أيقونة Face ID", "faceid_size_dp", 18, 36, 24, "dp")
         makeIntSlider(tabPosition, "إزاحة رأسية لـ Face ID", "faceid_offset_y", 0, 80, 38, "dp")
+        makeIntSlider(tabPosition, "اختفاء Face ID بعد الفتح", "faceid_hide_ds", 5, 30, 12, "") { v ->
+            String.format(java.util.Locale.US, "%.1fث", v / 10f)
+        }
 
-        val edgeGlowSwitch = makeSwitch("توهّج الحافة الديناميكي (Edge Glow)", "edge_glow", true)
         tabAppearance.addView(makeSection("المظهر والأنيميشن"))
-        tabAppearance.addView(edgeGlowSwitch)
         val splitPillSwitch = makeSwitch("الكبسولة المزدوجة لإشعارين معاً (Split Pill)", "split_pill_enabled", true)
         tabAppearance.addView(splitPillSwitch)
         tabAppearance.addView(themeBtn)
@@ -663,7 +766,6 @@ class MainActivity : AppCompatActivity() {
         }
         updateSysSubState?.invoke(systemEventsSwitch.isChecked)
         makeIntSlider(tabAppearance, "اختفاء Smart Peek بعد", "event_hide_sec", 2, 10, 4, "ث")
-        makeIntSlider(tabAppearance, "اختفاء Face ID بعد الفتح (×0.1ث)", "faceid_hide_ds", 5, 30, 12, "")
 
         tabDiag.addView(makeSection("التشخيص والتحكم بالنظام"))
         tabDiag.addView(makeRow(diagBtn, copyDiagBtn))
@@ -1025,6 +1127,9 @@ class MainActivity : AppCompatActivity() {
             putExtra(NowBarActions.EXTRA_SYS_CHARGING_EVENTS, prefs.getBoolean("sys_charging_events", true))
             putExtra(NowBarActions.EXTRA_SPLIT_PILL_ENABLED, prefs.getBoolean("split_pill_enabled", true))
             putExtra(NowBarActions.EXTRA_PILL_HAPTICS, prefs.getBoolean("pill_haptics", true))
+            putExtra(NowBarActions.EXTRA_HOME_X, prefs.getInt("home_x", 0))
+            putExtra(NowBarActions.EXTRA_HOME_Y, prefs.getInt("home_y", 12))
+            putExtra(NowBarActions.EXTRA_LOCK_POSITION_DRAG, prefs.getBoolean("lock_position_drag", false))
             putExtra(NowBarActions.EXTRA_SYSTEM_EVENTS, prefs.getBoolean("system_events", true))
             putExtra(NowBarActions.EXTRA_LOCK_ICON_MODE, prefs.getInt("lock_icon_mode", 0))
             putExtra(NowBarActions.EXTRA_AUTO_DISMISS_REPLY, prefs.getBoolean("auto_dismiss_reply", true))

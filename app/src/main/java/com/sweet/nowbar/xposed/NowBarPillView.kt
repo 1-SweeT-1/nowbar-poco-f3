@@ -429,6 +429,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 toggleExpanded()
                 return
             }
+            if (lockPositionDrag) return
             isDraggingPosition = true
             lastRawX = e.rawX
             lastRawY = e.rawY
@@ -704,8 +705,14 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         render()
     }
 
+    private var lockPositionDrag = false
+
     fun setPillHaptics(enabled: Boolean) {
         pillHaptics = enabled
+    }
+
+    fun setLockPositionDrag(enabled: Boolean) {
+        lockPositionDrag = enabled
     }
 
     private fun doHaptic(feedbackConstant: Int) {
