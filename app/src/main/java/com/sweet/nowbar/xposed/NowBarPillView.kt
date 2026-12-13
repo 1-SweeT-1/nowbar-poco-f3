@@ -1432,9 +1432,10 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             2 -> 170
             else -> 132
         }
-        container.minimumWidth = dp(if (isExpanded) expandedWidthDp else if (isSlimMini) miniWidthDp else 232)
+        container.minimumWidth = dp(if (isExpanded) expandedWidthDp else if (isSlimMini) 96 else 232)
         if (isSlimMini) {
-            container.setPadding(dp(12), dp(5), dp(12), dp(5))
+            container.minimumHeight = dp(32)
+            container.setPadding(dp(10), dp(4), dp(12), dp(4))
             // Use DIP-based text size inside miniMode so large ROM fontScale never collides with status bar icons
             compactTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f)
             compactTitle.typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -1480,7 +1481,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         dotsIndicator.visibility = View.GONE
         val showSplit = isSlimMini && !isExpanded && !isAodMode && !isSysEventTop && cards.size > 1
         if (splitPillEnabled && showSplit) {
-            bindSatelliteIcon(splitPillIcon, cards[(currentIndex + 1) % cards.size])
+            val sec1 = cards[(currentIndex + 1) % cards.size]
+            bindSatelliteIcon(splitPillIcon, sec1)
+            splitPill.background = createSatelliteBackground(cardBrandColor(sec1))
             if (splitPill.visibility != View.VISIBLE) {
                 splitPill.visibility = View.VISIBLE
                 splitPill.scaleX = 0.3f
@@ -1492,13 +1495,16 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             }
             if (cards.size >= 3) {
                 if (cards.size == 3) {
+                    val sec2 = cards[(currentIndex + 2) % cards.size]
                     splitPill2Count.visibility = View.GONE
                     splitPill2Icon.visibility = View.VISIBLE
-                    bindSatelliteIcon(splitPill2Icon, cards[(currentIndex + 2) % cards.size])
+                    bindSatelliteIcon(splitPill2Icon, sec2)
+                    splitPill2.background = createSatelliteBackground(cardBrandColor(sec2))
                 } else {
                     splitPill2Icon.visibility = View.GONE
                     splitPill2Count.visibility = View.VISIBLE
                     splitPill2Count.text = "+${cards.size - 2}"
+                    splitPill2.background = createSatelliteBackground(Color.parseColor("#38BDF8"))
                 }
                 if (splitPill2.visibility != View.VISIBLE) {
                     splitPill2.visibility = View.VISIBLE
@@ -2104,24 +2110,36 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
     }
 
-    private fun createMediaGradientBackground(expanded: Boolean, accentColor: Int): android.graphics.drawable.Drawable {
-        val baseRadius = currentCornerRadiusPx(expanded)
-        val top = Color.argb(220, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
-        val base = GradientDrawable(
-            GradientDrawable.Orientation.TL_BR,
-            intArrayOf(top, Color.parseColor("#D814161D"))
-        ).apply {
-            cornerRadius = baseRadius
-            setStroke(dp(1), Color.parseColor("#44FFFFFF"))
+    private fun cardBrandColor(card: NowBarCard): Int = when (card) {
+        is NowBarCard.Call -> Color.parseColor("#34C759")
+        is NowBarCard.Charging -> Color.parseColor("#30D158")
+        is NowBarCard.Timer -> Color.parseColor("#FF9F0A")
+        is NowBarCard.Media -> appBrandColor(card.packageName).takeIf { it != Color.parseColor("#181A24") } ?: Color.parseColor("#8B5CF6")
+        is NowBarCard.LiveApp -> appBrandColor(card.packageName)
+        is NowBarCard.SystemEvent -> when (card.iconType) {
+            "bt", "headset" -> Color.parseColor("#0A84FF")
+            "battery_low" -> Color.parseColor("#FF453A")
+            "ringer" -> Color.parseColor("#FF9F0A")
+            else -> Color.parseColor("#38BDF8")
         }
-        val specular = GradientDrawable(
-            GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.parseColor("#30FFFFFF"), Color.TRANSPARENT)
-        ).apply {
-            cornerRadius = baseRadius
-        }
-        return android.graphics.drawable.LayerDrawable(arrayOf(base, specular))
     }
+
+    private fun createSatelliteBackground(tint: Int): android.graphics.drawable.Drawable {
+        val top = Color.argb(205, (Color.red(tint) * 0.5f + 16f).toInt().coerceAtMost(255), (Color.green(tint) * 0.5f + 16f).toInt().coerceAtMost(255), (Color.blue(tint) * 0.5f + 20f).toInt().coerceAtMost(255))
+        val bot = Color.argb(232, (Color.red(tint) * 0.16f + 10f).toInt().coerceAtMost(255), (Color.green(tint) * 0.16f + 12f).toInt().coerceAtMost(255), (Color.blue(tint) * 0.18f + 16f).toInt().coerceAtMost(255))
+        val stroke = Color.argb(128, Color.red(tint), Color.green(tint), Color.blue(tint))
+        val base = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(top, bot)).apply {
+            shape = GradientDrawable.OVAL
+            setStroke(dp(1), stroke)
+        }
+        val spec = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(Color.parseColor("#36FFFFFF"), Color.TRANSPARENT)).apply {
+            shape = GradientDrawable.OVAL
+        }
+        return android.graphics.drawable.LayerDrawable(arrayOf(base, spec))
+    }
+
+    private fun createMediaGradientBackground(expanded: Boolean, accentColor: Int): android.graphics.drawable.Drawable =
+        createPillBackground(expanded, accentColor)
 
     private fun extractDarkAccentColor(bitmap: Bitmap): Int {
         val width = bitmap.width

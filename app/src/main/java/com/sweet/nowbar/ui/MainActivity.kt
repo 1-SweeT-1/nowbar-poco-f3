@@ -1227,9 +1227,11 @@ class MainActivity : AppCompatActivity() {
                     text = "0"
                     textSize = 10.5f
                     tag = "ios_keep_color"
+                    gravity = android.view.Gravity.CENTER
+                    minWidth = dp(22)
                     setTextColor(pal.accent)
                     typeface = android.graphics.Typeface.DEFAULT_BOLD
-                    setPadding(dp(7), dp(2), dp(7), dp(2))
+                    setPadding(dp(8), dp(2), dp(8), dp(2))
                     background = GradientDrawable().apply {
                         setColor(pal.accentSoft)
                         cornerRadius = dp(99).toFloat()
