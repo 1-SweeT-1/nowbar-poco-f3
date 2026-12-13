@@ -425,14 +425,14 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             if (replyRow.visibility == View.VISIBLE) return
             if (invertTapActions && !isExpanded && cards.isNotEmpty()) {
                 onUserInteraction?.invoke()
-                performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+                doHaptic(HapticFeedbackConstants.LONG_PRESS)
                 toggleExpanded()
                 return
             }
             isDraggingPosition = true
             lastRawX = e.rawX
             lastRawY = e.rawY
-            performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
+            doHaptic(HapticFeedbackConstants.LONG_PRESS)
             container.animate().scaleX(1.06f).scaleY(1.06f).setDuration(120L).start()
         }
 
@@ -469,7 +469,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     return false
                 }
                 onUserInteraction?.invoke()
-                performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                doHaptic(HapticFeedbackConstants.CLOCK_TICK)
                 val forward = dy < 0
                 currentIndex = if (forward) {
                     (currentIndex + 1) % cards.size
@@ -691,8 +691,25 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         invertTapActions = enabled
     }
 
+    private var splitPillEnabled = true
+    private var pillHaptics = true
+
     fun setCollapseOnOutside(enabled: Boolean) {
         collapseOnOutside = enabled
+    }
+
+    fun setSplitPillEnabled(enabled: Boolean) {
+        if (splitPillEnabled == enabled) return
+        splitPillEnabled = enabled
+        render()
+    }
+
+    fun setPillHaptics(enabled: Boolean) {
+        pillHaptics = enabled
+    }
+
+    private fun doHaptic(feedbackConstant: Int) {
+        if (pillHaptics) performHapticFeedback(feedbackConstant)
     }
 
     fun setAllowedVisible(allowed: Boolean) {
@@ -1028,7 +1045,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             else -> return
         }
         if (pi == null && key.isEmpty() && pkg.isEmpty()) return
-        performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+        doHaptic(HapticFeedbackConstants.CLOCK_TICK)
         closeReplyBox()
         val handler = onOpenCardRequested
         if (handler != null) {
@@ -1325,7 +1342,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
         dotsIndicator.visibility = View.GONE
         val showSplit = !isExpanded && !isAodMode && !isSysEventTop && cards.size > 1
-        if (showSplit) {
+        if (splitPillEnabled && showSplit) {
             val sec = cards[(currentIndex + 1) % cards.size]
             val secBytes = when (sec) {
                 is NowBarCard.Media -> sec.artBytes
@@ -1658,7 +1675,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 expandedInfoText.visibility = View.VISIBLE
                 expandedInfoText.isClickable = true
                 expandedInfoText.setOnClickListener {
-                    performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                    doHaptic(HapticFeedbackConstants.CLOCK_TICK)
                     it.animate().scaleX(0.97f).scaleY(0.97f).alpha(0.75f).setDuration(80L).withEndAction {
                         it.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(110L).start()
                     }.start()

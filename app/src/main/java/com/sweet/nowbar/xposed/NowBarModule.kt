@@ -114,6 +114,9 @@ private var hideInDnd = false
     private var alwaysShowPill = false
     private var invertTapActions = false
     private var collapseOnOutside = true
+    private var sysChargingEvents = true
+    private var splitPillEnabled = true
+    private var pillHaptics = true
     private var systemEvents = true
     private var showCameraEvent = true
     private var sysBtEvents = true
@@ -867,6 +870,9 @@ private var hideInDnd = false
             alwaysShowPill = prefs.getBoolean("always_show_pill", false)
             invertTapActions = prefs.getBoolean("invert_tap_actions", false)
             collapseOnOutside = prefs.getBoolean("collapse_on_outside", true)
+            sysChargingEvents = prefs.getBoolean("sys_charging_events", true)
+            splitPillEnabled = prefs.getBoolean("split_pill_enabled", true)
+            pillHaptics = prefs.getBoolean("pill_haptics", true)
             systemEvents = prefs.getBoolean("system_events", true)
             showCameraEvent = prefs.getBoolean("show_camera_event", true)
             sysBtEvents = prefs.getBoolean("sys_bt_events", true)
@@ -1199,7 +1205,7 @@ private var hideInDnd = false
                         val status = intent.getIntExtra(BatteryManager.EXTRA_STATUS, -1)
                         val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
                             status == BatteryManager.BATTERY_STATUS_FULL
-                        if (!isCharging) {
+                        if (!isCharging || !systemEvents || !sysChargingEvents) {
                             wasChargingPlugged = false
                             view.removeCard("charging")
                             return
@@ -1407,6 +1413,9 @@ private var hideInDnd = false
                         alwaysShowPill = intent.getBooleanExtra(NowBarActions.EXTRA_ALWAYS_SHOW_PILL, alwaysShowPill)
                         invertTapActions = intent.getBooleanExtra(NowBarActions.EXTRA_INVERT_TAP_ACTIONS, invertTapActions)
                         collapseOnOutside = intent.getBooleanExtra(NowBarActions.EXTRA_COLLAPSE_ON_OUTSIDE, collapseOnOutside)
+                        sysChargingEvents = intent.getBooleanExtra(NowBarActions.EXTRA_SYS_CHARGING_EVENTS, sysChargingEvents)
+                        splitPillEnabled = intent.getBooleanExtra(NowBarActions.EXTRA_SPLIT_PILL_ENABLED, splitPillEnabled)
+                        pillHaptics = intent.getBooleanExtra(NowBarActions.EXTRA_PILL_HAPTICS, pillHaptics)
                         systemEvents = intent.getBooleanExtra(NowBarActions.EXTRA_SYSTEM_EVENTS, systemEvents)
                         showCameraEvent = intent.getBooleanExtra(NowBarActions.EXTRA_SHOW_CAMERA_EVENT, showCameraEvent)
                         sysBtEvents = intent.getBooleanExtra(NowBarActions.EXTRA_SYS_BT_EVENTS, sysBtEvents)
@@ -1462,6 +1471,9 @@ private var hideInDnd = false
                             .putBoolean("always_show_pill", alwaysShowPill)
                             .putBoolean("invert_tap_actions", invertTapActions)
                             .putBoolean("collapse_on_outside", collapseOnOutside)
+                            .putBoolean("sys_charging_events", sysChargingEvents)
+                            .putBoolean("split_pill_enabled", splitPillEnabled)
+                            .putBoolean("pill_haptics", pillHaptics)
                             .putBoolean("system_events", systemEvents)
                             .putBoolean("show_camera_event", showCameraEvent)
                             .putBoolean("sys_bt_events", sysBtEvents)
@@ -1731,6 +1743,9 @@ private var hideInDnd = false
         view.setAlwaysShowPill(isAlwaysIdlePill)
         view.setInvertTapActions(invertTapActions)
         view.setCollapseOnOutside(collapseOnOutside)
+        view.setSplitPillEnabled(splitPillEnabled)
+        view.setPillHaptics(pillHaptics)
+        if (!systemEvents || !sysChargingEvents) view.removeCard("charging")
         view.setAllowedVisible(shouldShow)
         if (!shouldShow) {
             view.closeReplyBox()
