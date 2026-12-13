@@ -341,7 +341,8 @@ class MainActivity : AppCompatActivity() {
                 textSize = 12.5f
                 typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
                 setTextColor(Color.parseColor("#8E8E93"))
-                setPadding(dp(4), dp(14), dp(4), dp(6))
+                tag = "ios_section"
+                setPadding(dp(12), dp(14), dp(12), dp(6))
             }
         }
 
@@ -666,7 +667,41 @@ tabAppearance.addView(edgeGlowSwitch)
                 }
             }
         }
-        tabs.forEach { applyIosTheme(it) }
+        fun groupTabIntoIosCards(tab: LinearLayout) {
+            val items = (0 until tab.childCount).map { tab.getChildAt(it) }
+            tab.removeAllViews()
+            tab.background = null
+            tab.setPadding(0, 0, 0, 0)
+            var card: LinearLayout? = null
+            fun ensureCard(): LinearLayout {
+                if (card == null) {
+                    card = makeIosCard().apply {
+                        setPadding(dp(14), dp(6), dp(14), dp(8))
+                        layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) }
+                    }
+                    tab.addView(card)
+                }
+                return card!!
+            }
+            for (child in items) {
+                if (child.tag == "ios_section") {
+                    card = null
+                    tab.addView(child)
+                } else {
+                    val c = ensureCard()
+                    val prev = if (c.childCount > 0) c.getChildAt(c.childCount - 1) else null
+                    val needDiv = prev != null && child !is SeekBar && child !is MaterialButton && prev !is MaterialButton && !(prev is LinearLayout && child is LinearLayout)
+                    if (needDiv) {
+                        c.addView(android.view.View(this).apply {
+                            setBackgroundColor(Color.parseColor("#2C2C2E"))
+                            layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1).apply { topMargin = dp(2); bottomMargin = dp(2) }
+                        })
+                    }
+                    c.addView(child)
+                }
+            }
+        }
+        tabs.forEach { groupTabIntoIosCards(it); applyIosTheme(it) }
 
         setContentView(ScrollView(this).apply {
             fitsSystemWindows = true
