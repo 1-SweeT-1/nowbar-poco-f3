@@ -95,7 +95,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             if (visibility == View.VISIBLE) {
                 val elapsedSec = ((System.currentTimeMillis() - call.startTimeMs) / 1000L).coerceAtLeast(0L)
                 val timerStr = String.format("%02d:%02d", elapsedSec / 60L, elapsedSec % 60L)
-                val isSlimMini = miniMode && !isExpanded
+                val isSlimMini = !isExpanded && !isAodMode
                 compactTitle.text = if (isSlimMini) timerStr else call.callerName
                 compactSub.text = if (isExpanded) "${call.statusText} • $timerStr" else timerStr
                 autoCollapseHandler.postDelayed(this, 1000L)
@@ -1139,7 +1139,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             wasChargingActive = false
         }
 
-        val isSlimMini = miniMode && !isExpanded
+        val isSlimMini = !isExpanded && !isAodMode
         val expandedWidthDp = (292 * maxWidthPct / 100f).toInt().coerceIn(210, 320)
         val miniWidthDp = when (miniSizeMode) {
             0 -> 144
@@ -1681,7 +1681,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     private fun createPillBackground(expanded: Boolean, color: Int): GradientDrawable {
         val isMiniNow = miniMode && !expanded
         val followLight = false
-        val themedColor = when {
+        val themedColor = Color.BLACK; val _unused = when {
             isMiniNow && color == Color.parseColor("#FF000000") -> Color.BLACK
             followLight -> Color.parseColor("#F5F2F4F8")
             pillTheme == 1 -> Color.BLACK
@@ -1692,7 +1692,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         return GradientDrawable().apply {
             setColor(themedColor)
             if (showAsNotch && miniMode && !expanded) {
-                cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, baseRadius, baseRadius, baseRadius, baseRadius)
+                cornerRadius = baseRadius
             } else {
                 cornerRadius = baseRadius
             }

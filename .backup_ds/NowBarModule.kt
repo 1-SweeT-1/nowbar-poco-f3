@@ -1525,7 +1525,7 @@ class NowBarModule : IXposedHookLoadPackage {
                 lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 lp.x = (homeOffsetX * density).toInt()
                 val baseTop = 0
-                lp.y = if (isCardExpanded) (32 * density).toInt() else ((baseTop + homeOffsetY) * density).toInt()
+                lp.y = if (isCardExpanded) (32 * density).toInt() else 0
             } else {
                 lp.flags = lp.flags and WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS.inv()
                 lp.gravity = if (homeTop) {
@@ -1665,7 +1665,7 @@ class NowBarModule : IXposedHookLoadPackage {
         lastShouldShow = shouldShow
         val isSmartPop = !isKeyguardShowing && SystemClock.elapsedRealtime() < smartPopUntilMs
         view.setAodMode(allowAodPeek && !isRealLockScreen)
-        view.setMiniMode(!isKeyguardShowing && isUnlockedStatusBar && !isCardExpanded && !isSmartPop)
+        view.setMiniMode(!isKeyguardShowing && !isCardExpanded)
 
         val kscUnlocked = keyguardStateControllerRef?.let { ref ->
             runCatching { XposedHelpers.callMethod(ref, "canDismissLockScreen") as? Boolean }.getOrNull()
