@@ -947,6 +947,7 @@ private var hideInDnd = false
                         }
                     }
                 }
+                onCardsChanged = { mainHandler.post { updateVisibility() } }
                 onDismissRequested = {
                     temporarilyHidden = true
                     updateVisibility()

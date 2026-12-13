@@ -86,6 +86,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     var onUserInteraction: (() -> Unit)? = null
     var onExpandedChanged: ((Boolean) -> Unit)? = null
     var onDismissRequested: (() -> Unit)? = null
+    var onCardsChanged: (() -> Unit)? = null
     var onOpenCardRequested: ((PendingIntent?, String, String) -> Unit)? = null
 
     private val autoCollapseHandler = Handler(Looper.getMainLooper())
@@ -669,12 +670,14 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             0
         }
         render()
+        if (isNew) onCardsChanged?.invoke()
     }
 
     fun removeCard(id: String) {
-        cards.removeAll { it.id == id }
+        val removed = cards.removeAll { it.id == id }
         if (currentIndex >= cards.size) currentIndex = 0
         render()
+        if (removed) onCardsChanged?.invoke()
     }
 
     private var alwaysShowPill = false
