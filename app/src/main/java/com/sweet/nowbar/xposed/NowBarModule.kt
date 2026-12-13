@@ -1523,23 +1523,23 @@ class NowBarModule : IXposedHookLoadPackage {
         if (isReplyFocusActive) return
         runCatching {
             if (isKeyguardShowing) {
-                lp.flags = lp.flags and WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS.inv()
+                lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
                 lp.x = lockX
                 lp.y = lockY
             } else if (statusBarPill) {
                 val density = view.resources.displayMetrics.density
                 lp.flags = if (isCardExpanded) {
-                    lp.flags and WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS.inv()
+                    lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 } else {
                     lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 }
                 lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 lp.x = (homeOffsetX * density).toInt()
                 val baseTop = if (showAsNotch) 0 else 6
-                lp.y = if (isCardExpanded) (32 * density).toInt() else 0
+                lp.y = 0
             } else {
-                lp.flags = lp.flags and WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS.inv()
+                lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
                 lp.gravity = if (homeTop) {
                     Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 } else {

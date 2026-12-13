@@ -951,6 +951,11 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             isExpanded = false
             onExpandedChanged?.invoke(false)
             render()
+            container.pivotX = (container.width / 2f).coerceAtLeast(dp(60).toFloat())
+            container.pivotY = 0f
+            container.scaleX = 1.04f
+            container.scaleY = 1.04f
+            container.animate().scaleX(1f).scaleY(1f).setDuration(240L).setInterpolator(OvershootInterpolator(1.1f)).start()
         }
     }
 
@@ -1078,6 +1083,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     }
 
     private fun animateCardSwitch(forward: Boolean) {
+        TransitionManager.beginDelayedTransition(this, buildMorphTransition(isExpanded))
+        container.pivotX = (container.width / 2f).coerceAtLeast(dp(60).toFloat())
+        container.pivotY = 0f
         val shift = dp(if (forward) -18 else 18).toFloat()
         container.animate().cancel()
         container.animate()
@@ -1146,6 +1154,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         visibility = View.VISIBLE
         if (wasHidden) {
             container.alpha = 0f
+            TransitionManager.beginDelayedTransition(this, buildMorphTransition(isExpanded))
             container.pivotX = (container.width / 2f).coerceAtLeast(dp(60).toFloat())
             container.pivotY = 0f
             container.translationY = -dp(3).toFloat()
@@ -1184,7 +1193,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             compactTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f)
             compactTitle.maxWidth = dp(miniMaxTextDp)
         } else {
-            container.setPadding(dp(14), dp(8), dp(14), dp(8))
+            container.setPadding(dp(16), dp(if (isExpanded) 28 else 8), dp(16), dp(if (isExpanded) 12 else 8))
             compactTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
             compactTitle.maxWidth = dp(168)
             compactSub.maxWidth = dp(168)
@@ -1702,7 +1711,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             if (glowColor != 0) {
                 setStroke(dp(2), getEffectiveAccentColor(glowColor))
             } else if (!isMiniNow) {
-                setStroke(dp(1), Color.parseColor(if (followLight) "#22000000" else "#38FFFFFF"))
+                setStroke(dp(1), Color.parseColor(if (followLight) "#22000000" else "#18FFFFFF"))
             }
         }
     }
@@ -1773,7 +1782,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         val background = GradientDrawable().apply {
             setColor(Color.parseColor("#FF12141A"))
             cornerRadius = radiusPx
-            setStroke(dp(1), Color.parseColor("#38FFFFFF"))
+            setStroke(dp(1), Color.parseColor("#18FFFFFF"))
         }
 
         val innerGradient = GradientDrawable(
