@@ -62,6 +62,9 @@ class NowBarModule : IXposedHookLoadPackage {
     private var isBiometricScanning = false
     private var isShowingBiometricResult = false
     private var lastBiometricFailMs = 0L
+    private var lastBiometricSuccessMs = 0L
+    // Several SystemUI events report the same success (PromptViewModel, AuthContainerView, KeyguardUpdateMonitor): show it once per window
+    private val faceSuccessDedupMs = 3000L
     private var isBiometricDialogVisible = false
     private var biometricDialogFailed = false
     private var canSkipBouncer = false
@@ -1872,6 +1875,11 @@ private var hideInDnd = false
         val icon = cameraLockIcon ?: return
         if (!moduleEnabled || (lockIconMode != 0 && lockIconMode != 2)) return
         if (success && isShowingBiometricResult) return
+        if (success) {
+            val nowMs = SystemClock.elapsedRealtime()
+            if (nowMs - lastBiometricSuccessMs < faceSuccessDedupMs) return
+            lastBiometricSuccessMs = nowMs
+        }
         isBiometricScanning = false
         isShowingBiometricResult = true
         mainHandler.removeCallbacks(hideCameraOverlayRunnable)
@@ -1889,6 +1897,7 @@ private var hideInDnd = false
         } else {
             lastBiometricFailMs = SystemClock.elapsedRealtime()
             lastFaceEvent = "result: FAILURE"
+            lastBiometricSuccessMs = 0L
             setCameraStatusLabel("فشل التعرف")
             icon.setState(AppleFaceIdView.State.FAILURE)
             triggerCameraRingPulse("#FF5A5F")
