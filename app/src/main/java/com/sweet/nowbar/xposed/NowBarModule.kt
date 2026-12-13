@@ -668,120 +668,101 @@ private var hideInDnd = false
             }
 
             // Android 13-16 BiometricPrompt view hooks (works in ALL apps outside lock screen)
-            val acv = XposedHelpers.findClassIfExists("com.android.systemui.biometrics.AuthContainerView", classLoader)
-            if (acv != null) {
-                runCatching {
-                    for (m in listOf("onAttachedToWindow", "onDialogAnimatedIn")) {
-                        XposedBridge.hookAllMethods(acv, m, object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                isBiometricDialogVisible = true
-                                lastFaceEvent = "app: dialog_show"
-                                mainHandler.post {
-                                    pillView?.removeCard("sys_cam")
-                                    if (!biometricDialogFailed) onFaceUnlockScanning()
-                                }
+            val acvName = "com.android.systemui.biometrics.AuthContainerView"
+            if (XposedHelpers.findClassIfExists(acvName, classLoader) != null) {
+                for (m in listOf("onAttachedToWindow", "onDialogAnimatedIn")) {
+                    SafeHook.hookAllMethods(classLoader, acvName, m, object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            isBiometricDialogVisible = true
+                            lastFaceEvent = "app: dialog_show"
+                            mainHandler.post {
+                                pillView?.removeCard("sys_cam")
+                                if (!biometricDialogFailed) onFaceUnlockScanning()
                             }
-                        })
+                        }
+                    })
+                }
+                for (m in listOf("animateAway", "dismissWithoutCallback", "sendEarlyUserCanceled", "onDetachedFromWindow")) {
+                    SafeHook.hookAllMethods(classLoader, acvName, m, object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            isBiometricDialogVisible = false
+                            biometricDialogFailed = false
+                            mainHandler.post { onFaceUnlockStopped() }
+                        }
+                    })
+                }
+                SafeHook.hookAllMethods(classLoader, acvName, "onCredentialMatched", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        biometricDialogFailed = false
+                        lastFaceEvent = "app: cred_success"
+                        mainHandler.post { onFaceUnlockResult(success = true) }
                     }
-                    for (m in listOf("animateAway", "dismissWithoutCallback", "sendEarlyUserCanceled", "onDetachedFromWindow")) {
-                        XposedBridge.hookAllMethods(acv, m, object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                isBiometricDialogVisible = false
-                                biometricDialogFailed = false
-                                mainHandler.post { onFaceUnlockStopped() }
-                            }
-                        })
+                })
+                faceHooksMatched++
+                matchedHookTags.add("AuthCont")
+            }
+
+            val pvmName = "com.android.systemui.biometrics.ui.viewmodel.PromptViewModel"
+            if (XposedHelpers.findClassIfExists(pvmName, classLoader) != null) {
+                // Android 17 / Infinity-X R8 names verified directly from device SystemUI.apk DEX
+                SafeHook.hookAllMethods(classLoader, pvmName, "showAuthenticating\$default", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        isBiometricDialogVisible = true
+                        biometricDialogFailed = false
+                        lastFaceEvent = "pvm: scan"
+                        mainHandler.post {
+                            pillView?.removeCard("sys_cam")
+                            onFaceUnlockScanning()
+                        }
                     }
-                    XposedBridge.hookAllMethods(acv, "onCredentialMatched", object : XC_MethodHook() {
+                })
+                matchedHookTags.add("PVM")
+                SafeHook.hookAllMethods(classLoader, pvmName, "showHelp", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        isBiometricDialogVisible = true
+                        mainHandler.post {
+                            if (!biometricDialogFailed) onFaceUnlockScanning()
+                        }
+                    }
+                })
+                for (m in listOf("showAuthenticated", "confirmAuthenticated")) {
+                    SafeHook.hookAllMethods(classLoader, pvmName, m, object : XC_MethodHook() {
                         override fun afterHookedMethod(param: MethodHookParam) {
                             biometricDialogFailed = false
-                            lastFaceEvent = "app: cred_success"
+                            lastFaceEvent = "pvm: success"
                             mainHandler.post { onFaceUnlockResult(success = true) }
                         }
                     })
-                    faceHooksMatched++
-                    matchedHookTags.add("AuthCont")
                 }
-            }
-
-            val pvm = XposedHelpers.findClassIfExists("com.android.systemui.biometrics.ui.viewmodel.PromptViewModel", classLoader)
-            if (pvm != null) {
-                runCatching {
-                    // Android 17 / Infinity-X R8 names verified directly from device SystemUI.apk DEX
-                    runCatching {
-                        XposedBridge.hookAllMethods(pvm, "showAuthenticating\$default", object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                isBiometricDialogVisible = true
-                                biometricDialogFailed = false
-                                lastFaceEvent = "pvm: scan"
-                                mainHandler.post {
-                                    pillView?.removeCard("sys_cam")
-                                    onFaceUnlockScanning()
-                                }
-                            }
-                        })
-                        matchedHookTags.add("PVM")
+                SafeHook.hookAllMethods(classLoader, pvmName, "showTemporaryError\$default", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        biometricDialogFailed = true
+                        lastFaceEvent = "pvm: fail"
+                        mainHandler.post { onFaceUnlockResult(success = false) }
                     }
-                    runCatching {
-                        XposedBridge.hookAllMethods(pvm, "showHelp", object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                isBiometricDialogVisible = true
-                                mainHandler.post {
-                                    if (!biometricDialogFailed) onFaceUnlockScanning()
-                                }
-                            }
-                        })
+                })
+                SafeHook.hookAllMethods(classLoader, pvmName, "onSwitchToCredential", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        isBiometricDialogVisible = false
+                        biometricDialogFailed = false
+                        mainHandler.post { onFaceUnlockStopped() }
                     }
-                    for (m in listOf("showAuthenticated", "confirmAuthenticated")) {
-                        runCatching {
-                            XposedBridge.hookAllMethods(pvm, m, object : XC_MethodHook() {
-                                override fun afterHookedMethod(param: MethodHookParam) {
-                                    biometricDialogFailed = false
-                                    lastFaceEvent = "pvm: success"
-                                    mainHandler.post { onFaceUnlockResult(success = true) }
-                                }
-                            })
-                        }
-                    }
-                    runCatching {
-                        XposedBridge.hookAllMethods(pvm, "showTemporaryError\$default", object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                biometricDialogFailed = true
-                                lastFaceEvent = "pvm: fail"
-                                mainHandler.post { onFaceUnlockResult(success = false) }
-                            }
-                        })
-                    }
-                    runCatching {
-                        XposedBridge.hookAllMethods(pvm, "onSwitchToCredential", object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                isBiometricDialogVisible = false
-                                biometricDialogFailed = false
-                                mainHandler.post { onFaceUnlockStopped() }
-                            }
-                        })
-                    }
-                    faceHooksMatched++
-                }
+                })
+                faceHooksMatched++
             }
 
             // Hook IBiometricSysuiReceiver proxy onTryAgainPressed (exact event fired by "Try again" button)
-            val sysuiReceiverProxy = XposedHelpers.findClassIfExists(
-                "android.hardware.biometrics.IBiometricSysuiReceiver\$Stub\$Proxy",
-                classLoader
-            )
-            if (sysuiReceiverProxy != null) {
-                runCatching {
-                    XposedBridge.hookAllMethods(sysuiReceiverProxy, "onTryAgainPressed", object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            biometricDialogFailed = false
-                            lastFaceEvent = "app: try_again"
-                            mainHandler.post { onFaceUnlockScanning() }
-                        }
-                    })
-                    faceHooksMatched++
-                    matchedHookTags.add("TryAgain")
-                }
+            val proxyName = "android.hardware.biometrics.IBiometricSysuiReceiver\$Stub\$Proxy"
+            if (XposedHelpers.findClassIfExists(proxyName, classLoader) != null) {
+                SafeHook.hookAllMethods(classLoader, proxyName, "onTryAgainPressed", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        biometricDialogFailed = false
+                        lastFaceEvent = "app: try_again"
+                        mainHandler.post { onFaceUnlockScanning() }
+                    }
+                })
+                faceHooksMatched++
+                matchedHookTags.add("TryAgain")
             }
         } catch (t: Throwable) {
             XposedBridge.log("NowBar: hookKeyguardState warning: ${t.message}")
