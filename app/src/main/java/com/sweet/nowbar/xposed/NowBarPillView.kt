@@ -928,7 +928,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             .scaleX(0.9f)
             .scaleY(0.9f)
             .setDuration(190L)
-            .setInterpolator(oneUiInterpolator)
+            .setInterpolator(SpringTokens.EASE_OUT)
             .withEndAction {
                 container.translationX = 0f
                 container.scaleX = 1f
@@ -958,7 +958,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
         ObjectAnimator.ofInt(mediaProgressBar, "progress", mediaProgressBar.progress, clamped).apply {
             duration = 280L
-            interpolator = oneUiInterpolator
+            interpolator = SpringTokens.EASE_OUT
             start()
         }
     }
@@ -1113,7 +1113,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 .translationY(0f)
                 .setStartDelay(85L)
                 .setDuration(210L)
-                .setInterpolator(oneUiInterpolator)
+                .setInterpolator(SpringTokens.EASE_OUT)
                 .start()
         }
     }
@@ -1213,7 +1213,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             .scaleY(0.90f)
             .alpha(0.25f)
             .setDuration(115L)
-            .setInterpolator(oneUiInterpolator)
+            .setInterpolator(SpringTokens.EASE_OUT)
             .withEndAction {
                 render()
                 container.translationY = -shift
@@ -1226,7 +1226,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     .scaleY(1f)
                     .alpha(1f)
                     .setDuration(220L)
-                    .setInterpolator(oneUiInterpolator)
+                    .setInterpolator(SpringTokens.EASE_OUT)
                     .start()
                 if (stackPeek.visibility == View.VISIBLE) {
                     stackPeek.scaleX = 0.94f
@@ -1235,7 +1235,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                         .scaleX(1f)
                         .translationY(0f)
                         .setDuration(220L)
-                        .setInterpolator(oneUiInterpolator)
+                        .setInterpolator(SpringTokens.EASE_OUT)
                         .start()
                 }
             }
@@ -1305,7 +1305,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 .scaleX(1f)
                 .scaleY(1f)
                 .setDuration(280L)
-                .setInterpolator(oneUiInterpolator)
+                .setInterpolator(SpringTokens.EASE_OUT)
                 .start()
         }
         val card = cards[currentIndex]
