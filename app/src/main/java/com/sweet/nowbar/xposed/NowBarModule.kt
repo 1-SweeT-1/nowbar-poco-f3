@@ -142,6 +142,7 @@ private var hideInDnd = false
     private var wasChargingPlugged = false
     private var chargingOnAod = true
     private var hideRomChargingAod = false
+    private var lastIndLog = ""
     private var lastChargingSig = ""
     private var lastChargingAodSig = ""
     private var lastIsAodScreen = false
@@ -617,6 +618,10 @@ private var hideInDnd = false
                     override fun beforeHookedMethod(param: MethodHookParam) {
                         val cs = param.args.firstOrNull { it is CharSequence } as? CharSequence ?: return
                         val indText = cs.toString()
+                        if (lastIsAodScreen && indText != lastIndLog) {
+                            lastIndLog = indText
+                            XposedBridge.log("NowBar/IND: [$indText]")
+                        }
                         if (shouldHideRomChargingText(indText)) {
                             param.result = null
                             return
