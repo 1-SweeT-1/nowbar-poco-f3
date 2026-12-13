@@ -1552,7 +1552,13 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 waveformView.visibility = View.GONE
                 quickPlayBtn.visibility = View.GONE
                 mediaProgressRow.visibility = View.GONE
-                container.background = createPillBackground(isExpanded, Color.parseColor("#FF14161D"))
+                val sysColor = when (card.iconType) {
+                    "bt", "headset" -> Color.parseColor("#0A84FF")
+                    "battery_low" -> Color.parseColor("#FF453A")
+                    "ringer" -> Color.parseColor("#FF9F0A")
+                    else -> Color.parseColor("#38BDF8")
+                }
+                container.background = createPillBackground(isExpanded, sysColor)
                 compactTitle.text = card.title
                 compactSub.text = ""
                 // Always slim 1-line pill for SystemEvent so it never covers status bar/prayer widgets
@@ -1699,7 +1705,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 quickPlayBtn.visibility = View.GONE
                 val radius = currentCornerRadiusPx(isExpanded)
                 if (isExpanded) {
-                    container.background = createPillBackground(true, Color.parseColor("#FF14161D"))
+                    container.background = createPillBackground(true, Color.parseColor("#30D158"))
                     mediaProgressBar.isEnabled = false
                     setProgressSmooth(card.level * 10)
                     mediaTimeText.text = "${card.level}%"
@@ -1760,7 +1766,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                         val accent = getCachedAccent(card.iconBytes, bmp)
                         container.background = createMediaGradientBackground(isExpanded, accent)
                     } else {
-                        container.background = createPillBackground(isExpanded, Color.parseColor("#FF14161D"))
+                        container.background = createPillBackground(isExpanded, appBrandColor(card.packageName))
                     }
                 } else {
                     val realIcon = getCachedAppIcon(card.packageName)
@@ -1779,7 +1785,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                         iconBadge.visibility = View.VISIBLE
                         iconBadge.setImageDrawable(NowBarIcons.bolt(Color.parseColor("#0A84FF")))
                     }
-                    container.background = createPillBackground(isExpanded, Color.parseColor("#FF14161D"))
+                    container.background = createPillBackground(isExpanded, appBrandColor(card.packageName))
                 }
 
                 waveformView.setPlaying(false)
@@ -2034,45 +2040,54 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
     }
 
+    private fun appBrandColor(pkg: String): Int = when {
+        pkg.contains("whatsapp", ignoreCase = true) -> Color.parseColor("#25D366")
+        pkg.contains("telegram", ignoreCase = true) -> Color.parseColor("#229ED9")
+        pkg.contains("spotify", ignoreCase = true) -> Color.parseColor("#1DB954")
+        pkg.contains("youtube", ignoreCase = true) -> Color.parseColor("#FF3B30")
+        pkg.contains("instagram", ignoreCase = true) -> Color.parseColor("#E1306C")
+        pkg.contains("facebook", ignoreCase = true) || pkg.contains("orca", ignoreCase = true) -> Color.parseColor("#1877F2")
+        pkg.contains("twitter", ignoreCase = true) || pkg.contains("android.x", ignoreCase = true) -> Color.parseColor("#38BDF8")
+        pkg.contains("uber", ignoreCase = true) || pkg.contains("maps", ignoreCase = true) -> Color.parseColor("#0EA5E9")
+        else -> Color.parseColor("#181A24")
+    }
+
     private fun createPillBackground(expanded: Boolean, color: Int): android.graphics.drawable.Drawable {
-        val isMiniNow = miniMode && !expanded
         val baseRadius = currentCornerRadiusPx(expanded)
-        if (isMiniNow) {
+        // Keep AOD pure #000000 AMOLED for burn-in safety and battery life.
+        if (isAodMode) {
             return GradientDrawable().apply {
                 setColor(Color.BLACK)
                 cornerRadius = baseRadius
-                if (glowColor != 0) {
-                    setStroke(dp(2), getEffectiveAccentColor(glowColor))
-                } else {
-                    setStroke(dp(1), Color.parseColor("#1AFFFFFF"))
-                }
+                setStroke(dp(1), Color.parseColor("#1EFFFFFF"))
             }
         }
-        // One UI 7 Lock Screen Glass Deck: translucent tinted gradient + 1dp crisp top specular highlight.
-        val tint = if (color == 0 || color == Color.BLACK) Color.parseColor("#D9181A24") else color
+        // Unified per-app tinted frosted glass + 1dp top specular rim across Home, Expanded, and Lock Screen.
+        val tint = if (color == 0 || color == Color.BLACK) Color.parseColor("#181A24") else color
         val topTint = Color.argb(
-            218,
-            (Color.red(tint) + 28).coerceAtMost(255),
-            (Color.green(tint) + 28).coerceAtMost(255),
-            (Color.blue(tint) + 32).coerceAtMost(255)
+            205,
+            (Color.red(tint) * 0.55f + 16f).toInt().coerceAtMost(255),
+            (Color.green(tint) * 0.55f + 16f).toInt().coerceAtMost(255),
+            (Color.blue(tint) * 0.55f + 20f).toInt().coerceAtMost(255)
         )
         val bottomTint = Color.argb(
-            228,
-            (Color.red(tint) * 0.72f).toInt(),
-            (Color.green(tint) * 0.72f).toInt(),
-            (Color.blue(tint) * 0.72f).toInt()
+            232,
+            (Color.red(tint) * 0.16f + 10f).toInt().coerceAtMost(255),
+            (Color.green(tint) * 0.16f + 12f).toInt().coerceAtMost(255),
+            (Color.blue(tint) * 0.18f + 16f).toInt().coerceAtMost(255)
         )
+        val strokeTint = if (glowColor != 0) {
+            getEffectiveAccentColor(glowColor)
+        } else {
+            Color.argb(120, Color.red(tint), Color.green(tint), Color.blue(tint))
+        }
         val base = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(topTint, bottomTint)).apply {
             cornerRadius = baseRadius
-            if (glowColor != 0) {
-                setStroke(dp(2), getEffectiveAccentColor(glowColor))
-            } else {
-                setStroke(dp(1), Color.parseColor("#38FFFFFF"))
-            }
+            setStroke(dp(if (glowColor != 0) 2 else 1), strokeTint)
         }
         val specular = GradientDrawable(
             GradientDrawable.Orientation.TOP_BOTTOM,
-            intArrayOf(Color.parseColor("#36FFFFFF"), Color.parseColor("#0AFFFFFF"), Color.TRANSPARENT)
+            intArrayOf(Color.parseColor("#3DFFFFFF"), Color.parseColor("#0DFFFFFF"), Color.TRANSPARENT)
         ).apply {
             cornerRadius = baseRadius
         }
