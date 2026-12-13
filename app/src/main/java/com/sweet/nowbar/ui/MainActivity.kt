@@ -745,8 +745,12 @@ class MainActivity : AppCompatActivity() {
         tabAppearance.addView(hideInFgSwitch)
         tabAppearance.addView(ignoreDndSwitch)
         tabAppearance.addView(ignoreNonRemSwitch)
+        val hideOnShadeSwitch = makeSwitch("إخفاء الكبسولة عند سحب ستارة الإشعارات (Notification panel)", "hide_on_shade", true)
+        tabAppearance.addView(hideOnShadeSwitch)
         tabAppearance.addView(makeSection("تخصيص زمن الاختفاء"))
-        makeIntSlider(tabAppearance, "إغلاق الكارت الموسّع بعد", "collapse_delay_sec", 2, 12, 4, "ث")
+        makeIntSlider(tabAppearance, "إخفاء الكبسولة الموسّعة تلقائياً", "collapse_delay_sec", 0, 30, 5, "") { v ->
+            if (v == 0) "أبداً" else "${v}ث"
+        }
         tabSystemEvents.addView(makeSection("التحكم العام بأحداث النظام"))
         tabSystemEvents.addView(systemEventsSwitch)
         tabSystemEvents.addView(makeSection("الأحداث الفردية"))
@@ -765,7 +769,9 @@ class MainActivity : AppCompatActivity() {
             }
         }
         updateSysSubState?.invoke(systemEventsSwitch.isChecked)
-        makeIntSlider(tabAppearance, "اختفاء Smart Peek بعد", "event_hide_sec", 2, 10, 4, "ث")
+        makeIntSlider(tabAppearance, "إخفاء الكبسولة الصغيرة تلقائياً", "event_hide_sec", 0, 30, 5, "") { v ->
+            if (v == 0) "أبداً" else "${v}ث"
+        }
 
         tabDiag.addView(makeSection("التشخيص والتحكم بالنظام"))
         tabDiag.addView(makeRow(diagBtn, copyDiagBtn))
@@ -1130,6 +1136,7 @@ class MainActivity : AppCompatActivity() {
             putExtra(NowBarActions.EXTRA_HOME_X, prefs.getInt("home_x", 0))
             putExtra(NowBarActions.EXTRA_HOME_Y, prefs.getInt("home_y", 12))
             putExtra(NowBarActions.EXTRA_LOCK_POSITION_DRAG, prefs.getBoolean("lock_position_drag", false))
+            putExtra(NowBarActions.EXTRA_HIDE_ON_SHADE, prefs.getBoolean("hide_on_shade", true))
             putExtra(NowBarActions.EXTRA_SYSTEM_EVENTS, prefs.getBoolean("system_events", true))
             putExtra(NowBarActions.EXTRA_LOCK_ICON_MODE, prefs.getInt("lock_icon_mode", 0))
             putExtra(NowBarActions.EXTRA_AUTO_DISMISS_REPLY, prefs.getBoolean("auto_dismiss_reply", true))

@@ -118,6 +118,7 @@ private var hideInDnd = false
     private var splitPillEnabled = true
     private var pillHaptics = true
     private var lockPositionDrag = false
+    private var hideOnShade = true
     private var systemEvents = true
     private var showCameraEvent = true
     private var sysBtEvents = true
@@ -875,14 +876,15 @@ private var hideInDnd = false
             splitPillEnabled = prefs.getBoolean("split_pill_enabled", true)
             pillHaptics = prefs.getBoolean("pill_haptics", true)
             lockPositionDrag = prefs.getBoolean("lock_position_drag", false)
+            hideOnShade = prefs.getBoolean("hide_on_shade", true)
             systemEvents = prefs.getBoolean("system_events", true)
             showCameraEvent = prefs.getBoolean("show_camera_event", true)
             sysBtEvents = prefs.getBoolean("sys_bt_events", true)
             sysRingerEvents = prefs.getBoolean("sys_ringer_events", true)
             sysBatEvents = prefs.getBoolean("sys_bat_events", true)
             systemEventSec = prefs.getInt("system_event_sec", 3).coerceIn(1, 8)
-            collapseDelaySec = prefs.getInt("collapse_delay_sec", 4).coerceIn(2, 12)
-            eventHideSec = prefs.getInt("event_hide_sec", 4).coerceIn(2, 10)
+            collapseDelaySec = prefs.getInt("collapse_delay_sec", 4).coerceIn(0, 30)
+            eventHideSec = prefs.getInt("event_hide_sec", 4).coerceIn(0, 30)
             faceIdHideDs = prefs.getInt("faceid_hide_ds", 12).coerceIn(5, 30)
             hideFaceText = prefs.getBoolean("hide_face_text", false)
             faceIdHaptics = prefs.getBoolean("faceid_haptics", true)
@@ -1430,6 +1432,7 @@ private var hideInDnd = false
                         splitPillEnabled = intent.getBooleanExtra(NowBarActions.EXTRA_SPLIT_PILL_ENABLED, splitPillEnabled)
                         pillHaptics = intent.getBooleanExtra(NowBarActions.EXTRA_PILL_HAPTICS, pillHaptics)
                         lockPositionDrag = intent.getBooleanExtra(NowBarActions.EXTRA_LOCK_POSITION_DRAG, lockPositionDrag)
+                        hideOnShade = intent.getBooleanExtra(NowBarActions.EXTRA_HIDE_ON_SHADE, hideOnShade)
                         homeX = intent.getIntExtra(NowBarActions.EXTRA_HOME_X, homeX)
                         systemEvents = intent.getBooleanExtra(NowBarActions.EXTRA_SYSTEM_EVENTS, systemEvents)
                         showCameraEvent = intent.getBooleanExtra(NowBarActions.EXTRA_SHOW_CAMERA_EVENT, showCameraEvent)
@@ -1437,8 +1440,8 @@ private var hideInDnd = false
                         sysRingerEvents = intent.getBooleanExtra(NowBarActions.EXTRA_SYS_RINGER_EVENTS, sysRingerEvents)
                         sysBatEvents = intent.getBooleanExtra(NowBarActions.EXTRA_SYS_BAT_EVENTS, sysBatEvents)
                         systemEventSec = intent.getIntExtra(NowBarActions.EXTRA_SYSTEM_EVENT_SEC, systemEventSec).coerceIn(1, 8)
-                        collapseDelaySec = intent.getIntExtra(NowBarActions.EXTRA_COLLAPSE_DELAY_SEC, collapseDelaySec).coerceIn(2, 12)
-                        eventHideSec = intent.getIntExtra(NowBarActions.EXTRA_EVENT_HIDE_SEC, eventHideSec).coerceIn(2, 10)
+                        collapseDelaySec = intent.getIntExtra(NowBarActions.EXTRA_COLLAPSE_DELAY_SEC, collapseDelaySec).coerceIn(0, 30)
+                        eventHideSec = intent.getIntExtra(NowBarActions.EXTRA_EVENT_HIDE_SEC, eventHideSec).coerceIn(0, 30)
                         faceIdHideDs = intent.getIntExtra(NowBarActions.EXTRA_FACEID_HIDE_DS, faceIdHideDs).coerceIn(5, 30)
                         hideFaceText = intent.getBooleanExtra(NowBarActions.EXTRA_HIDE_FACE_TEXT, hideFaceText)
                         faceIdHaptics = intent.getBooleanExtra(NowBarActions.EXTRA_FACEID_HAPTICS, faceIdHaptics)
@@ -1490,6 +1493,7 @@ private var hideInDnd = false
                             .putBoolean("split_pill_enabled", splitPillEnabled)
                             .putBoolean("pill_haptics", pillHaptics)
                             .putBoolean("lock_position_drag", lockPositionDrag)
+                            .putBoolean("hide_on_shade", hideOnShade)
                             .putInt("home_x", homeX)
                             .putBoolean("system_events", systemEvents)
                             .putBoolean("show_camera_event", showCameraEvent)
@@ -1678,11 +1682,15 @@ private var hideInDnd = false
     }
 
     private fun triggerSmartPeek() {
-        if (!isKeyguardShowing && showOnHome) {
-            val durMs = eventHideSec * 1000L
-            smartPeekUntilMs = SystemClock.elapsedRealtime() + durMs
+        if (!isKeyguardShowing && (showOnHome || statusBarPill)) {
             mainHandler.removeCallbacks(smartPeekClearRunnable)
-            mainHandler.postDelayed(smartPeekClearRunnable, durMs + 100L)
+            if (eventHideSec <= 0) {
+                smartPeekUntilMs = Long.MAX_VALUE
+            } else {
+                val durMs = eventHideSec * 1000L
+                smartPeekUntilMs = SystemClock.elapsedRealtime() + durMs
+                mainHandler.postDelayed(smartPeekClearRunnable, durMs + 100L)
+            }
             updateVisibility()
         }
     }
@@ -1725,7 +1733,7 @@ private var hideInDnd = false
         val hiddenForFg = !isKeyguardShowing && isTopAppMatchingCard(ctx, view)
         val hiddenForDnd = hideInDnd && ((ctx.getSystemService(android.app.NotificationManager::class.java)?.currentInterruptionFilter ?: 1) > 1)
         val hiddenForLockApp = isKeyguardShowing && (view.getTopCardPackage()?.let { hideLockApps.contains(it) } == true)
-        val anyShadeOpen = isShadeExpanded || isQsExpanded || isShadeWinExpanded || statusBarState == 2
+        val anyShadeOpen = hideOnShade && (isShadeExpanded || isQsExpanded || isShadeWinExpanded || statusBarState == 2)
         val isRealLockScreen = isKeyguardShowing && !isAodOrOff && !isKeyguardOccluded && !isBouncerShowing && !hiddenForLockApp && !anyShadeOpen && !temporarilyHidden
         val isUnlockedStatusBar = !isKeyguardShowing && !isAodOrOff && !anyShadeOpen && !hiddenForFg && !hiddenForDnd && statusBarPill && view.hasStatusBarOngoingCard() && !temporarilyHidden
         val isSmartUnlocked = !isKeyguardShowing && !isAodOrOff && !anyShadeOpen && !hiddenForFg && !hiddenForDnd && (showOnHome || statusBarPill) && !temporarilyHidden &&

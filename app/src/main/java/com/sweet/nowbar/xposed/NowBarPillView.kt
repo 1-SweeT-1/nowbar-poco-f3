@@ -728,19 +728,22 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             render()
             return
         }
-        val outMs = (210L * romAnimScale).toLong().coerceIn(90L, 320L)
-        val inMs = (330L * romAnimScale).toLong().coerceIn(140L, 480L)
-        pivotX = (width / 2f).coerceAtLeast(dp(60).toFloat())
-        pivotY = 0f
+        val speedFactor = 100f / animSpeedPct.coerceIn(50, 150).toFloat()
+        val scale = romAnimScale * speedFactor
+        val outMs = ((if (quickAnim) 140L else 220L) * scale).toLong().coerceIn(70L, 420L)
+        val inMs = ((if (quickAnim) 210L else 360L) * scale).toLong().coerceIn(100L, 600L)
+        val overshoot = if (springBouncePct > 5) 0.55f + (springBouncePct / 100f) * 1.15f else 0f
+        pivotX = (width / 2f).coerceAtLeast(dp(24).toFloat())
+        pivotY = (height / 2f).coerceAtLeast(dp(16).toFloat())
         if (!allowed) {
             animate().cancel()
             animate()
                 .alpha(0f)
-                .scaleX(0.22f)
-                .scaleY(0.52f)
-                .translationY(-dp(4).toFloat())
+                .scaleX(0.14f)
+                .scaleY(0.78f)
+                .translationY(0f)
                 .setDuration(outMs)
-                .setInterpolator(android.view.animation.AccelerateInterpolator(1.4f))
+                .setInterpolator(android.view.animation.AccelerateInterpolator(1.6f))
                 .withEndAction {
                     if (!allowedVisible) {
                         alpha = 1f
@@ -754,20 +757,21 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         } else {
             animate().cancel()
             alpha = 0f
-            scaleX = 0.22f
-            scaleY = 0.52f
-            translationY = -dp(4).toFloat()
+            scaleX = 0.14f
+            scaleY = 0.78f
+            translationY = 0f
             render()
             post {
-                pivotX = (width / 2f).coerceAtLeast(dp(60).toFloat())
-                pivotY = 0f
+                pivotX = (width / 2f).coerceAtLeast(dp(24).toFloat())
+                pivotY = (height / 2f).coerceAtLeast(dp(16).toFloat())
+                val interp: android.animation.TimeInterpolator = if (overshoot > 0f) OvershootInterpolator(overshoot) else oneUiInterpolator
                 animate()
                     .alpha(1f)
                     .scaleX(1f)
                     .scaleY(1f)
                     .translationY(0f)
                     .setDuration(inMs)
-                    .setInterpolator(OvershootInterpolator(1.22f))
+                    .setInterpolator(interp)
                     .start()
             }
         }
@@ -791,7 +795,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     }
 
     fun setAutoCollapseDelayMs(ms: Long) {
-        autoCollapseDelayMs = ms.coerceIn(2000L, 12000L)
+        autoCollapseDelayMs = if (ms <= 0L) 0L else ms.coerceIn(1000L, 30000L)
     }
 
     fun setSmartPrivacy(enabled: Boolean, apps: Set<String>) {
@@ -1186,7 +1190,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     private fun scheduleAutoCollapseIfExpanded() {
         autoCollapseHandler.removeCallbacks(autoCollapseRunnable)
         if (isExpanded && replyRow.visibility != View.VISIBLE) {
-            autoCollapseHandler.postDelayed(autoCollapseRunnable, autoCollapseDelayMs)
+            if (autoCollapseDelayMs > 0L) autoCollapseHandler.postDelayed(autoCollapseRunnable, autoCollapseDelayMs)
         }
     }
 

@@ -153,6 +153,7 @@ object NowBarActions {
     const val EXTRA_PILL_HAPTICS = "pill_haptics"
     const val EXTRA_HOME_X = "home_x"
     const val EXTRA_LOCK_POSITION_DRAG = "lock_position_drag"
+    const val EXTRA_HIDE_ON_SHADE = "hide_on_shade"
     const val EXTRA_SYSTEM_EVENTS = "system_events"
     const val EXTRA_HIDE_LOCK_APPS = "hide_lock_apps"
     const val EXTRA_LOCK_ICON_MODE = "lock_icon_mode"
