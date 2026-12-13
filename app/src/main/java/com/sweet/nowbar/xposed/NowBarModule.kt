@@ -84,6 +84,9 @@ class NowBarModule : IXposedHookLoadPackage {
     private var statusBarState = 0
     private var isKeyguardOccluded = false
     private var isBouncerShowing = false
+    // Face ID capsule at the camera stays visible on the PIN screen (set to true to hide it there)
+    private val faceIdHidesOnPin = false
+    private val bouncerHidesFaceId: Boolean get() = isBouncerShowing && faceIdHidesOnPin
     private var isShadeExpanded = false
     private var isQsExpanded = false
     private var isShadeWinExpanded = false
@@ -1902,7 +1905,7 @@ private var hideInDnd = false
         if (!isBiometricScanning || isShowingBiometricResult) return
         isBiometricScanning = false
         setCameraStatusLabel(null)
-        if (isKeyguardShowing && !isBouncerShowing && !canSkipBouncer) {
+        if (isKeyguardShowing && !bouncerHidesFaceId && !canSkipBouncer) {
             cameraLockIcon?.setState(AppleFaceIdView.State.LOCKED)
             cameraLockOverlay?.visibility = View.VISIBLE
         } else {
@@ -1916,7 +1919,7 @@ private var hideInDnd = false
         if (!moduleEnabled || (lockIconMode != 0 && lockIconMode != 2)) return
         // Event-driven only: no artificial timeout; strictly follows ROM lockscreen or BiometricPrompt state
         if (!isKeyguardShowing && !isBiometricDialogVisible) return
-        if (isBouncerShowing) return
+        if (bouncerHidesFaceId) return
         if (isShowingBiometricResult) return
         if (biometricDialogFailed && isBiometricDialogVisible) return
         if (SystemClock.elapsedRealtime() - lastBiometricFailMs < 500L) return
@@ -1980,7 +1983,7 @@ private var hideInDnd = false
             return
         }
         // If user switched to PIN bouncer, immediately clear any stuck scanning label
-        if (isBouncerShowing && isBiometricScanning) {
+        if (bouncerHidesFaceId && isBiometricScanning) {
             isBiometricScanning = false
             setCameraStatusLabel(null)
         }
@@ -1988,12 +1991,12 @@ private var hideInDnd = false
         if (isBiometricScanning || isShowingBiometricResult) return
 
         mainHandler.removeCallbacks(hideCameraOverlayRunnable)
-        if (privacyLocked && screenAwake && isKeyguardShowing && !isBouncerShowing) {
+        if (privacyLocked && screenAwake && isKeyguardShowing && !bouncerHidesFaceId) {
             wasPrivacyLockedForCam = true
             setCameraStatusLabel(null)
             overlay.visibility = View.VISIBLE
             icon.setState(AppleFaceIdView.State.LOCKED)
-        } else if (isBouncerShowing) {
+        } else if (bouncerHidesFaceId) {
             setCameraStatusLabel(null)
             overlay.visibility = View.GONE
         } else if (wasPrivacyLockedForCam && !privacyLocked && screenAwake) {
