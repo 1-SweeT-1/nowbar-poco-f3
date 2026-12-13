@@ -35,6 +35,8 @@ class MainActivity : AppCompatActivity() {
     private var grantNotifBtnRef: android.view.View? = null
     private lateinit var diagStatusView: TextView
     private var lastDiagnosticsReport: String = ""
+    private var lastTestScenario: String = ""
+    private val testLabResults = mutableListOf<String>()
     private var diagReplyReceived = false
     private val diagHandler = Handler(Looper.getMainLooper())
 
@@ -794,6 +796,188 @@ class MainActivity : AppCompatActivity() {
         tabDiag.addView(faceIdTestRow)
         tabDiag.addView(makeRow(exportBtn, importBtn))
         tabDiag.addView(makeRow(restartSysUiBtn, resetBtn))
+
+        tabDiag.addView(makeSection("مختبر الاختبارات (Test Lab)"))
+        val testExpectedView = TextView(this).apply {
+            text = "المتوقع: اختر سيناريو لتشغيله وتقييمه"
+            textSize = 12f
+            setTextColor(Color.parseColor("#A1A1AA"))
+            setPadding(dp(12), dp(8), dp(12), dp(8))
+            background = GradientDrawable().apply {
+                setColor(Color.parseColor("#16161A"))
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), Color.parseColor("#2C2C2E"))
+            }
+        }
+        fun runTestScenario(name: String, expected: String, intent: Intent) {
+            lastTestScenario = name
+            testExpectedView.text = "المتوقع ($name): $expected"
+            sendBroadcast(intent)
+            diagHandler.postDelayed({ runDiagnostics() }, 350L)
+        }
+        val tChargeNormalBtn = MaterialButton(this).apply {
+            text = "⚡ شحن عادي 50%"
+            setOnClickListener {
+                runTestScenario(
+                    "شحن عادي 50%",
+                    "تظهر كبسولة شحن 50% (5.0W) ثم Hide reason: visible",
+                    Intent(NowBarActions.ACTION_TEST_CHARGING)
+                        .putExtra(NowBarActions.EXTRA_TEST_LEVEL, 50)
+                        .putExtra(NowBarActions.EXTRA_TEST_FAST, false)
+                )
+            }
+        }
+        val tChargeFastBtn = MaterialButton(this).apply {
+            text = "🚀 شحن سريع 77%"
+            setOnClickListener {
+                runTestScenario(
+                    "شحن سريع 77%",
+                    "تظهر كبسولة Turbo 77% (33.0W) بلون/أيقونة الشحن السريع",
+                    Intent(NowBarActions.ACTION_TEST_CHARGING)
+                        .putExtra(NowBarActions.EXTRA_TEST_LEVEL, 77)
+                        .putExtra(NowBarActions.EXTRA_TEST_FAST, true)
+                )
+            }
+        }
+        val tChargeFullBtn = MaterialButton(this).apply {
+            text = "🔋 شحن Full 100%"
+            setOnClickListener {
+                runTestScenario(
+                    "شحن Full 100%",
+                    "تظهر كبسولة Full 100% بدون وقت متبقي",
+                    Intent(NowBarActions.ACTION_TEST_CHARGING)
+                        .putExtra(NowBarActions.EXTRA_TEST_LEVEL, 100)
+                        .putExtra(NowBarActions.EXTRA_TEST_FAST, false)
+                )
+            }
+        }
+        val tSysBtBtn = MaterialButton(this).apply {
+            text = "🎧 حدث نظام (BT)"
+            setOnClickListener {
+                runTestScenario(
+                    "حدث نظام (BT)",
+                    "تظهر كبسولة مؤقتة بأيقونة بلوتوث وتختفي تلقائيًا",
+                    Intent(NowBarActions.ACTION_TEST_SYSTEM_EVENT)
+                        .putExtra(NowBarActions.EXTRA_TITLE, "سماعة بلوتوث متصلة")
+                        .putExtra(NowBarActions.EXTRA_TEST_ICON, "bt")
+                )
+            }
+        }
+        val tMediaBtn = MaterialButton(this).apply {
+            text = "🎵 ميديا"
+            setOnClickListener {
+                runTestScenario(
+                    "ميديا",
+                    "تظهر كبسولة موسيقى Starboy مع Waveform وشريط تقدم",
+                    Intent(NowBarActions.ACTION_MEDIA_UPDATE)
+                        .putExtra(NowBarActions.EXTRA_ACTIVE, true)
+                        .putExtra(NowBarActions.EXTRA_TITLE, "Starboy")
+                        .putExtra(NowBarActions.EXTRA_ARTIST, "The Weeknd")
+                        .putExtra(NowBarActions.EXTRA_IS_PLAYING, true)
+                        .putExtra(NowBarActions.EXTRA_PACKAGE, "com.spotify.music")
+                        .putExtra(NowBarActions.EXTRA_DURATION, 230000L)
+                        .putExtra(NowBarActions.EXTRA_POSITION, 95000L)
+                )
+            }
+        }
+        val tTimerBtn = MaterialButton(this).apply {
+            text = "⏱️ تايمر"
+            setOnClickListener {
+                runTestScenario(
+                    "تايمر",
+                    "تظهر كبسولة تايمر بالوقت المتبقي 02:30",
+                    Intent(NowBarActions.ACTION_TIMER_UPDATE)
+                        .putExtra(NowBarActions.EXTRA_ACTIVE, true)
+                        .putExtra(NowBarActions.EXTRA_LABEL, "مؤقت تجريبي")
+                        .putExtra(NowBarActions.EXTRA_REMAINING, "02:30")
+                        .putExtra(NowBarActions.EXTRA_IS_PLAYING, true)
+                        .putExtra(NowBarActions.EXTRA_PACKAGE, "com.google.android.deskclock")
+                )
+            }
+        }
+        val tCallOngoingBtn = MaterialButton(this).apply {
+            text = "📞 مكالمة جارية"
+            setOnClickListener {
+                runTestScenario(
+                    "مكالمة جارية",
+                    "تظهر كبسولة مكالمة نشطة بعدّاد وقت واسم المتصل",
+                    Intent(NowBarActions.ACTION_CALL_UPDATE)
+                        .putExtra(NowBarActions.EXTRA_NOTIF_KEY, "test_call_ongoing")
+                        .putExtra(NowBarActions.EXTRA_ACTIVE, true)
+                        .putExtra(NowBarActions.EXTRA_TITLE, "أحمد علي")
+                        .putExtra(NowBarActions.EXTRA_TEXT, "مكالمة نشطة")
+                        .putExtra(NowBarActions.EXTRA_START_TIME, System.currentTimeMillis() - 45000L)
+                        .putExtra(NowBarActions.EXTRA_PACKAGE, "com.android.dialer")
+                )
+            }
+        }
+        val tCallIncomingBtn = MaterialButton(this).apply {
+            text = "📲 مكالمة واردة"
+            setOnClickListener {
+                runTestScenario(
+                    "مكالمة واردة",
+                    "تظهر كبسولة مكالمة واردة مع Smart Peek",
+                    Intent(NowBarActions.ACTION_CALL_UPDATE)
+                        .putExtra(NowBarActions.EXTRA_NOTIF_KEY, "test_call_incoming")
+                        .putExtra(NowBarActions.EXTRA_ACTIVE, true)
+                        .putExtra(NowBarActions.EXTRA_TITLE, "مكالمة واردة")
+                        .putExtra(NowBarActions.EXTRA_TEXT, "مكالمة واردة...")
+                        .putExtra(NowBarActions.EXTRA_START_TIME, System.currentTimeMillis())
+                        .putExtra(NowBarActions.EXTRA_PACKAGE, "com.android.dialer")
+                )
+            }
+        }
+        val tClearBtn = MaterialButton(this).apply {
+            text = "🧹 مسح كل الاختبار (TEST_CLEAR)"
+            setOnClickListener {
+                runTestScenario(
+                    "مسح الاختبار",
+                    "تختفي كل البطاقات وتتحول Hide reason: no cards",
+                    Intent(NowBarActions.ACTION_TEST_CLEAR)
+                )
+            }
+        }
+        val copyTestLabBtn = MaterialButton(this).apply {
+            text = "📋 نسخ تقرير الاختبارات (${testLabResults.size})"
+            setOnClickListener {
+                val report = buildString {
+                    append("=== NowBar Test Lab Report ===\n")
+                    if (testLabResults.isEmpty()) {
+                        append("(لا توجد نتائج مسجلة بعد)\n")
+                    } else {
+                        testLabResults.forEach { append(it).append('\n') }
+                    }
+                    append("\n--- Last Diagnostics ---\n")
+                    append(lastDiagnosticsReport)
+                }
+                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("NowBar Test Lab", report))
+                Toast.makeText(this@MainActivity, "تم نسخ تقرير الاختبارات (${testLabResults.size})", Toast.LENGTH_SHORT).show()
+            }
+        }
+        fun recordTestVerdict(verdict: String) {
+            val scenario = lastTestScenario.ifBlank { "بدون سيناريو" }
+            val hideLine = lastDiagnosticsReport.lines().firstOrNull { it.startsWith("Hide reason:") } ?: "Hide reason: ?"
+            testLabResults.add("- [$scenario] => $verdict ($hideLine)")
+            copyTestLabBtn.text = "📋 نسخ تقرير الاختبارات (${testLabResults.size})"
+            Toast.makeText(this@MainActivity, "تم تسجيل: $scenario ($verdict)", Toast.LENGTH_SHORT).show()
+        }
+        val markShownBtn = MaterialButton(this).apply {
+            text = "✅ ظهر"
+            setOnClickListener { recordTestVerdict("ظهر") }
+        }
+        val markHiddenBtn = MaterialButton(this).apply {
+            text = "❌ ما ظهرش"
+            setOnClickListener { recordTestVerdict("ما ظهرش") }
+        }
+        tabDiag.addView(testExpectedView)
+        tabDiag.addView(makeRow(tChargeNormalBtn, tChargeFastBtn))
+        tabDiag.addView(makeRow(tChargeFullBtn, tSysBtBtn))
+        tabDiag.addView(makeRow(tMediaBtn, tTimerBtn))
+        tabDiag.addView(makeRow(tCallOngoingBtn, tCallIncomingBtn))
+        tabDiag.addView(tClearBtn)
+        tabDiag.addView(makeRow(markShownBtn, markHiddenBtn))
+        tabDiag.addView(copyTestLabBtn)
         tabDiag.addView(diagStatusView)
 
         var mainScroll: ScrollView? = null
