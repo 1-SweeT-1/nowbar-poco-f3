@@ -140,6 +140,10 @@ private var hideInDnd = false
     private var lastLpY = Int.MIN_VALUE
     private var lastLpFlags = Int.MIN_VALUE
     private var wasChargingPlugged = false
+    private var chargingOnAod = true
+    private var lastChargingSig = ""
+    private var lastChargingAodSig = ""
+    private var lastIsAodScreen = false
     private var moduleEnabled: Boolean
         get() = sModuleEnabled
         set(value) { sModuleEnabled = value }
@@ -276,9 +280,9 @@ private var hideInDnd = false
                     object : XC_MethodHook() {
                         override fun afterHookedMethod(param: MethodHookParam) {
                             val amt = param.args[0] as? Float ?: 0f
-                            val wasHigh = dozeAmount > 0.15f
+                            val wasHigh = dozeAmount > 0.5f
                             dozeAmount = amt
-                            if (wasHigh != (amt > 0.15f)) {
+                            if (wasHigh != (amt > 0.5f)) {
                                 mainHandler.post { updateVisibility() }
                             }
                         }
@@ -783,6 +787,7 @@ private var hideInDnd = false
             hideLockContent = prefs.getBoolean("hide_lock_content", true)
             statusBarPill = prefs.getBoolean("status_bar_pill", true)
             aodPeek = prefs.getBoolean("aod_peek", false)
+            chargingOnAod = prefs.getBoolean("charging_on_aod", true)
             homeOffsetX = prefs.getInt("home_offset_x", 0)
             homeOffsetY = prefs.getInt("home_offset_y", 0)
             edgeRounding = prefs.getInt("edge_rounding", 100)
@@ -1075,6 +1080,7 @@ private var hideInDnd = false
                         }
                         if (intent.action == Intent.ACTION_SCREEN_ON) {
                             temporarilyHidden = false
+                            lastChargingSig = ""
                         }
                         updateVisibility()
                     }
@@ -1150,19 +1156,24 @@ private var hideInDnd = false
                         val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING ||
                             status == BatteryManager.BATTERY_STATUS_FULL
                         if (!isCharging || !systemEvents || !sysChargingEvents) {
+                            val wasPlugged = wasChargingPlugged
                             wasChargingPlugged = false
+                            lastChargingSig = ""
+                            lastChargingAodSig = ""
                             view.removeCard("charging")
+                            if (wasPlugged) updateVisibility()
                             return
                         }
-                        if (!wasChargingPlugged) {
-                            wasChargingPlugged = true
-                            triggerSmartPeek()
-                        }
+                        val justPlugged = !wasChargingPlugged
+                        if (justPlugged) wasChargingPlugged = true
                         val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, 0)
                         val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
                         val pct = (level * 100) / scale
                         val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
                         val isFast = plugged == BatteryManager.BATTERY_PLUGGED_AC
+                        val aodSig = "$pct|$isFast"
+                        if (!justPlugged && lastIsAodScreen && aodSig == lastChargingAodSig) return
+                        lastChargingAodSig = aodSig
 
                         val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
                         val currentUa = abs(bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW))
@@ -1190,6 +1201,9 @@ private var hideInDnd = false
                         } else ""
 
                         val text = if (pct >= 100) "Full" else if (isFast) "Turbo" else "Charging"
+                        val fullSig = "$pct|$isFast|${wattText.substringBefore('.')}|${tempTenths / 10}|$timeLeftText"
+                        if (!justPlugged && fullSig == lastChargingSig) return
+                        lastChargingSig = fullSig
                         view.updateCard(
                             NowBarCard.Charging(
                                 level = pct,
@@ -1203,6 +1217,10 @@ private var hideInDnd = false
                                 timeLeftText = timeLeftText
                             )
                         )
+                        if (justPlugged) {
+                            triggerSmartPeek()
+                            updateVisibility()
+                        }
                     }
 
                     NowBarActions.ACTION_MEDIA_UPDATE -> {
@@ -1339,6 +1357,7 @@ private var hideInDnd = false
                         hideLockContent = intent.getBooleanExtra(NowBarActions.EXTRA_HIDE_LOCK_CONTENT, true)
                         statusBarPill = intent.getBooleanExtra(NowBarActions.EXTRA_STATUS_BAR_PILL, true)
                         aodPeek = intent.getBooleanExtra(NowBarActions.EXTRA_AOD_PEEK, false)
+                        chargingOnAod = intent.getBooleanExtra("charging_on_aod", chargingOnAod)
                         homeOffsetX = intent.getIntExtra(NowBarActions.EXTRA_HOME_OFFSET_X, homeOffsetX)
                         homeOffsetY = intent.getIntExtra(NowBarActions.EXTRA_HOME_OFFSET_Y, homeOffsetY)
                         edgeRounding = intent.getIntExtra(NowBarActions.EXTRA_EDGE_ROUNDING, edgeRounding)
@@ -1400,6 +1419,7 @@ private var hideInDnd = false
                             .putBoolean("hide_lock_content", hideLockContent)
                             .putBoolean("status_bar_pill", statusBarPill)
                             .putBoolean("aod_peek", aodPeek)
+                            .putBoolean("charging_on_aod", chargingOnAod)
                             .putInt("home_offset_x", homeOffsetX)
                             .putInt("home_offset_y", homeOffsetY)
                             .putInt("edge_rounding", edgeRounding)
@@ -1674,10 +1694,12 @@ private var hideInDnd = false
                 dispState == Display.STATE_DOZE || dispState == Display.STATE_DOZE_SUSPEND
             )
         val isAodOrOff = !displayOn || isAodScreen
+        lastIsAodScreen = isAodScreen
         val romAodOn = runCatching {
             android.provider.Settings.Secure.getInt(ctx.contentResolver, "doze_always_on", 1) == 1
         }.getOrDefault(true)
-        val allowAodPeek = aodPeek && romAodOn && isAodScreen && !isBouncerShowing && view.getCardCount() > 0 && !temporarilyHidden
+        val chargingAodActive = chargingOnAod && wasChargingPlugged && systemEvents && sysChargingEvents
+        val allowAodPeek = (aodPeek || chargingAodActive) && romAodOn && isAodScreen && !isBouncerShowing && view.getCardCount() > 0 && !temporarilyHidden
 
         val hiddenForFg = !isKeyguardShowing && isTopAppMatchingCard(ctx, view)
         val hiddenForDnd = hideInDnd && ((ctx.getSystemService(android.app.NotificationManager::class.java)?.currentInterruptionFilter ?: 1) > 1)
@@ -1723,7 +1745,12 @@ private var hideInDnd = false
         view.setLockPositionDrag(lockPositionDrag)
         view.setPillScale(view.context.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getFloat("pill_scale", 1.0f).coerceIn(0.80f, 1.20f))
         view.setPillTheme(view.context.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getInt("pill_theme", 0).coerceIn(0, 3))
-        if (!systemEvents || !sysChargingEvents) view.removeCard("charging")
+        if (!systemEvents || !sysChargingEvents) {
+            view.removeCard("charging")
+            wasChargingPlugged = false
+            lastChargingSig = ""
+            lastChargingAodSig = ""
+        }
         view.setAllowedVisible(shouldShow)
         if (!shouldShow) {
             view.closeReplyBox()
