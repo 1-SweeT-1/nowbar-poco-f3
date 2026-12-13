@@ -79,7 +79,6 @@ class NowBarModule : IXposedHookLoadPackage {
     private var isPowerSave = false
     private var lastFaceEvent = "none"
     private var miniSizeMode = 1
-    private var smartPopUntilMs = 0L
     private var smartPrivacyEnabled = false
     private var isKeyguardShowing = false
     private var isDozing = false
@@ -158,6 +157,8 @@ private var hideInDnd = false
         get() = sModuleEnabled
         set(value) { sModuleEnabled = value }
     private var showOnHome = true
+    private var pillScaleCached = 1.0f
+    private var pillThemeCached = 0
     private var showCustomOverlay = true
     private var lockX = 0
     private var lockY = 180
@@ -813,6 +814,8 @@ private var hideInDnd = false
             homeOffsetX = prefs.getInt("home_offset_x", 0)
             homeOffsetY = prefs.getInt("home_offset_y", 0)
             edgeRounding = prefs.getInt("edge_rounding", 100)
+            pillScaleCached = prefs.getFloat("pill_scale", 1.0f).coerceIn(0.80f, 1.20f)
+            pillThemeCached = prefs.getInt("pill_theme", 0).coerceIn(0, 3)
             maxWidthPct = prefs.getInt("max_width_pct", 100)
             maxTextLines = prefs.getInt("max_text_lines", 3)
             showAsNotch = true
@@ -1583,7 +1586,6 @@ private var hideInDnd = false
                         val n = view.removeCardsWhere { true }
                         temporarilyHidden = false
                         smartPeekUntilMs = 0L
-                        smartPopUntilMs = 0L
                         lastChargingSig = ""
                         updateVisibility()
                         XposedBridge.log("NowBar/TEST: TEST_CLEAR removed=$n")
@@ -1908,7 +1910,7 @@ private var hideInDnd = false
                 "home: no ongoing card and peek expired"
             else -> "home: other (sb=$statusBarPill home=$showOnHome peek=${(smartPeekUntilMs - SystemClock.elapsedRealtime()).coerceAtLeast(0L)}ms)"
         }
-        val isSmartPop = !isKeyguardShowing && SystemClock.elapsedRealtime() < smartPopUntilMs
+        val unusedIsSmartPop = shouldShow
         view.setAodMode(allowAodPeek && !isRealLockScreen)
         view.setMiniMode(!isKeyguardShowing && !isCardExpanded)
 
@@ -1936,9 +1938,9 @@ private var hideInDnd = false
         view.setCollapseOnOutside(collapseOnOutside)
         view.setSplitPillEnabled(splitPillEnabled)
         view.setPillHaptics(pillHaptics)
-        view.setLockPositionDrag(lockPositionDrag)
-        view.setPillScale(view.context.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getFloat("pill_scale", 1.0f).coerceIn(0.80f, 1.20f))
-        view.setPillTheme(view.context.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getInt("pill_theme", 0).coerceIn(0, 3))
+        view.setLockPositionDrag(false)
+        view.setPillScale(pillScaleCached)
+        view.setPillTheme(pillThemeCached)
         if (!systemEvents || !sysChargingEvents) {
             view.removeCard("charging")
             wasChargingPlugged = false

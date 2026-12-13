@@ -92,9 +92,17 @@ class MainActivity : AppCompatActivity() {
         window.navigationBarColor = Color.BLACK
         window.decorView.setBackgroundColor(Color.BLACK)
 
+        val appThemeColors = intArrayOf(
+            Color.BLACK,
+            Color.parseColor("#0E1420"),
+            Color.parseColor("#0B1612"),
+            Color.parseColor("#14151A")
+        )
+        val appThemeNames = arrayOf("AMOLED أسود", "داكن أزرق", "أخضر زمردي", "رمادي زجاجي")
+        val curAppTheme = prefs.getInt("app_theme", 0).coerceIn(0, appThemeColors.lastIndex)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(Color.BLACK)
+            setBackgroundColor(appThemeColors[curAppTheme])
             setPadding(dp(18), dp(28), dp(18), dp(28))
         }
 
@@ -103,14 +111,11 @@ class MainActivity : AppCompatActivity() {
             textSize = 31f
             setTextColor(Color.WHITE)
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
-            setPadding(dp(4), 0, dp(4), dp(2))
+            setPadding(dp(4), 0, dp(4), dp(12))
         }
 
         val subtitle = TextView(this).apply {
-            text = "Dynamic Island & Face ID  •  Poco F3"
-            textSize = 13f
-            setTextColor(Color.parseColor("#8E8E93"))
-            setPadding(dp(4), 0, dp(4), dp(16))
+            visibility = android.view.View.GONE
         }
 
         val enableSwitch = MaterialSwitch(this).apply {
@@ -297,34 +302,61 @@ class MainActivity : AppCompatActivity() {
         }
 
         val exportBtn = MaterialButton(this).apply {
-            text = "📤 تصدير الإعدادات (JSON)"
+            text = "💾 حفظ نسخة الإعدادات"
             setOnClickListener {
-                exportSettingsLauncher.launch("nowbar_backup.json")
+                runCatching {
+                    val dir = java.io.File(getExternalFilesDir(null), "NowBarBackup").apply { mkdirs() }
+                    val file = java.io.File(dir, "backup.json")
+                    file.writeText(exportPrefsToJson(), Charsets.UTF_8)
+                    Toast.makeText(this@MainActivity, "تم حفظ النسخة بنجاح ✓", Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    Toast.makeText(this@MainActivity, "فشل الحفظ: ${it.message}", Toast.LENGTH_LONG).show()
+                }
             }
         }
 
         val importBtn = MaterialButton(this).apply {
-            text = "📥 استيراد الإعدادات (JSON)"
+            text = "♻️ استرجاع النسخة"
             setOnClickListener {
-                importSettingsLauncher.launch(arrayOf("application/json", "text/plain", "*/*"))
+                runCatching {
+                    val file = java.io.File(java.io.File(getExternalFilesDir(null), "NowBarBackup"), "backup.json")
+                    if (!file.exists()) {
+                        Toast.makeText(this@MainActivity, "لا توجد نسخة محفوظة بعد", Toast.LENGTH_SHORT).show()
+                        return@setOnClickListener
+                    }
+                    importPrefsFromJson(file.readText(Charsets.UTF_8))
+                    pushSettings()
+                    recreate()
+                    Toast.makeText(this@MainActivity, "تم استرجاع الإعدادات ✓", Toast.LENGTH_SHORT).show()
+                }.onFailure {
+                    Toast.makeText(this@MainActivity, "فشل الاسترجاع: ${it.message}", Toast.LENGTH_LONG).show()
+                }
             }
         }
 
         val resetBtn = MaterialButton(this).apply {
-            text = "↺ إعادة ضبط الإعدادات والموقع الافتراضي"
+            text = "↺ إعادة ضبط الإعدادات"
             setOnClickListener {
-                prefs.edit()
-                    .putBoolean("enabled", true)
-                    .putBoolean("show_on_home", false)
-                    .putBoolean("hide_lock_duplicates", true)
-                    .putBoolean("hide_lock_content", true)
-                    .putBoolean("status_bar_pill", true)
-                    .putBoolean("aod_peek", false)
-                    .putFloat("pill_scale", 1.0f)
-                    .putInt("pill_theme", 0)
-                    .apply()
-                recreate()
-                Toast.makeText(this@MainActivity, "تمت إعادة الضبط", Toast.LENGTH_SHORT).show()
+                androidx.appcompat.app.AlertDialog.Builder(this@MainActivity)
+                    .setTitle("إعادة ضبط الإعدادات")
+                    .setMessage("هل تريد إعادة ضبط الإعدادات والموضع للوضع الافتراضي؟")
+                    .setPositiveButton("نعم") { _, _ ->
+                        prefs.edit()
+                            .putBoolean("enabled", true)
+                            .putBoolean("show_on_home", false)
+                            .putBoolean("hide_lock_duplicates", true)
+                            .putBoolean("hide_lock_content", true)
+                            .putBoolean("status_bar_pill", true)
+                            .putBoolean("aod_peek", false)
+                            .putFloat("pill_scale", 1.0f)
+                            .putInt("pill_theme", 0)
+                            .putInt("app_theme", 0)
+                            .apply()
+                        recreate()
+                        Toast.makeText(this@MainActivity, "تمت إعادة الضبط", Toast.LENGTH_SHORT).show()
+                    }
+                    .setNegativeButton("إلغاء", null)
+                    .show()
             }
         }
 
@@ -712,8 +744,8 @@ class MainActivity : AppCompatActivity() {
         scaleRow.addView(scaleTopRow)
         scaleRow.addView(scaleCtrlRow)
         tabPosition.addView(scaleRow)
-        val lockDragSwitch = makeSwitch("قفل سحب الكبسولة بالضغط المطوّل", "lock_position_drag", false)
-        tabPosition.addView(lockDragSwitch)
+        val posPreviewSwitch = makeSwitch("إظهار الكبسولة كـ Preview لضبط المكان", "always_show_pill", false)
+        tabPosition.addView(posPreviewSwitch)
         val resetCamPosBtn = MaterialButton(this).apply {
             text = "إعادة التموضع لموضع الكاميرا (الافتراضي)"
             setOnClickListener {
@@ -745,10 +777,38 @@ class MainActivity : AppCompatActivity() {
             String.format(java.util.Locale.US, "%.1fث", v / 10f)
         }
 
-        tabAppearance.addView(makeSection("المظهر والأنيميشن"))
+        val appThemeBtn = MaterialButton(this).apply {
+            text = "ثيم التطبيق: ${appThemeNames[curAppTheme]}"
+            setOnClickListener {
+                val next = (prefs.getInt("app_theme", 0) + 1) % appThemeNames.size
+                prefs.edit().putInt("app_theme", next).apply()
+                recreate()
+            }
+        }
+        val previewChargeBtn = MaterialButton(this).apply {
+            text = "▶ تجربة شحن"
+            setOnClickListener {
+                sendBroadcast(
+                    Intent(NowBarActions.ACTION_TEST_CHARGING)
+                        .putExtra(NowBarActions.EXTRA_TEST_LEVEL, 77)
+                        .putExtra(NowBarActions.EXTRA_TEST_FAST, true)
+                )
+            }
+        }
+        val previewBtBtn = MaterialButton(this).apply {
+            text = "▶ تجربة بلوتوث"
+            setOnClickListener {
+                sendBroadcast(
+                    Intent(NowBarActions.ACTION_TEST_SYSTEM_EVENT)
+                        .putExtra(NowBarActions.EXTRA_TITLE, "سماعة بلوتوث متصلة")
+                        .putExtra(NowBarActions.EXTRA_TEST_ICON, "bt")
+                )
+            }
+        }
+        tabAppearance.addView(makeSection("ثيم التطبيق والحركة"))
         val splitPillSwitch = makeSwitch("الكبسولة المزدوجة لإشعارين معاً (Split Pill)", "split_pill_enabled", true)
+        tabAppearance.addView(appThemeBtn)
         tabAppearance.addView(splitPillSwitch)
-        tabAppearance.addView(themeBtn)
         tabAppearance.addView(quickAnimSwitch)
         tabAppearance.addView(glowBorderSwitch)
         makeIntSlider(tabAppearance, "ارتداد النابض (dynamicSpot Spring)", "spring_bounce", 0, 100, 55, "%")
@@ -768,7 +828,10 @@ class MainActivity : AppCompatActivity() {
         tabSystemEvents.addView(chargingOnAodSwitch)
         tabSystemEvents.addView(hideRomChargingAodSwitch)
         tabSystemEvents.addView(showCameraEventSwitch)
-        tabSystemEvents.addView(makeSection("مدة العرض"))
+        tabSystemEvents.addView(makeSection("معاينة سريعة للأحداث"))
+        tabSystemEvents.addView(makeRow(previewChargeBtn, previewBtBtn))
+        tabSystemEvents.addView(testFaceIdBtn)
+        tabSystemEvents.addView(makeSection("المدة"))
         makeIntSlider(tabSystemEvents, "مدة إشعارات النظام", "system_event_sec", 1, 8, 3, "ث")
         val sysSubSwitches = listOf(sysBtEventsSwitch, sysRingerEventsSwitch, sysBatEventsSwitch, sysChargingEventsSwitch, chargingOnAodSwitch, hideRomChargingAodSwitch, showCameraEventSwitch)
         updateSysSubState = { enabled ->
@@ -782,212 +845,9 @@ class MainActivity : AppCompatActivity() {
             if (v == 0) "أبداً" else "${v}ث"
         }
 
-        tabDiag.addView(makeSection("التشخيص والتحكم بالنظام"))
-        tabDiag.addView(makeRow(diagBtn, copyDiagBtn))
-        tabDiag.addView(makeRow(testBtn, clearTestBtn))
-        tabDiag.addView(clearAllNowBtn)
-        tabDiag.addView(testFaceIdBtn)
-        val faceIdTestRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(2), 0, dp(4))
-            addView(testScanBtn, LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(3) })
-            addView(testOkBtn, LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(2); marginEnd = dp(2) })
-            addView(testFailBtn, LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(3) })
-        }
-        tabDiag.addView(faceIdTestRow)
+        tabDiag.addView(makeSection("النسخ الاحتياطي والتحكم"))
         tabDiag.addView(makeRow(exportBtn, importBtn))
         tabDiag.addView(makeRow(restartSysUiBtn, resetBtn))
-
-        tabDiag.addView(makeSection("مختبر الاختبارات (Test Lab)"))
-        val testExpectedView = TextView(this).apply {
-            text = "المتوقع: اختر سيناريو لتشغيله وتقييمه"
-            textSize = 12f
-            setTextColor(Color.parseColor("#A1A1AA"))
-            setPadding(dp(12), dp(8), dp(12), dp(8))
-            background = GradientDrawable().apply {
-                setColor(Color.parseColor("#16161A"))
-                cornerRadius = dp(10).toFloat()
-                setStroke(dp(1), Color.parseColor("#2C2C2E"))
-            }
-        }
-        fun runTestScenario(name: String, expected: String, intent: Intent) {
-            lastTestScenario = name
-            testExpectedView.text = "المتوقع ($name): $expected"
-            testLabHandler.removeCallbacksAndMessages(null)
-            if (intent.action != NowBarActions.ACTION_TEST_CLEAR) {
-                sendBroadcast(Intent(NowBarActions.ACTION_TEST_CLEAR))
-                testLabHandler.postDelayed({
-                    sendBroadcast(intent)
-                    diagHandler.postDelayed({ runDiagnostics() }, 350L)
-                }, 120L)
-            } else {
-                sendBroadcast(intent)
-                diagHandler.postDelayed({ runDiagnostics() }, 350L)
-            }
-        }
-        val tChargeNormalBtn = MaterialButton(this).apply {
-            text = "⚡ شحن عادي 50%"
-            setOnClickListener {
-                runTestScenario(
-                    "شحن عادي 50%",
-                    "تظهر كبسولة شحن 50% (5.0W) ثم Hide reason: visible",
-                    Intent(NowBarActions.ACTION_TEST_CHARGING)
-                        .putExtra(NowBarActions.EXTRA_TEST_LEVEL, 50)
-                        .putExtra(NowBarActions.EXTRA_TEST_FAST, false)
-                )
-            }
-        }
-        val tChargeFastBtn = MaterialButton(this).apply {
-            text = "🚀 شحن سريع 77%"
-            setOnClickListener {
-                runTestScenario(
-                    "شحن سريع 77%",
-                    "تظهر كبسولة Turbo 77% (33.0W) بلون/أيقونة الشحن السريع",
-                    Intent(NowBarActions.ACTION_TEST_CHARGING)
-                        .putExtra(NowBarActions.EXTRA_TEST_LEVEL, 77)
-                        .putExtra(NowBarActions.EXTRA_TEST_FAST, true)
-                )
-            }
-        }
-        val tChargeFullBtn = MaterialButton(this).apply {
-            text = "🔋 شحن Full 100%"
-            setOnClickListener {
-                runTestScenario(
-                    "شحن Full 100%",
-                    "تظهر كبسولة Full 100% بدون وقت متبقي",
-                    Intent(NowBarActions.ACTION_TEST_CHARGING)
-                        .putExtra(NowBarActions.EXTRA_TEST_LEVEL, 100)
-                        .putExtra(NowBarActions.EXTRA_TEST_FAST, false)
-                )
-            }
-        }
-        val tSysBtBtn = MaterialButton(this).apply {
-            text = "🎧 حدث نظام (BT)"
-            setOnClickListener {
-                runTestScenario(
-                    "حدث نظام (BT)",
-                    "تظهر كبسولة مؤقتة بأيقونة بلوتوث وتختفي تلقائيًا",
-                    Intent(NowBarActions.ACTION_TEST_SYSTEM_EVENT)
-                        .putExtra(NowBarActions.EXTRA_TITLE, "سماعة بلوتوث متصلة")
-                        .putExtra(NowBarActions.EXTRA_TEST_ICON, "bt")
-                )
-            }
-        }
-        val tMediaBtn = MaterialButton(this).apply {
-            text = "🎵 ميديا"
-            setOnClickListener {
-                runTestScenario(
-                    "ميديا",
-                    "تظهر كبسولة موسيقى Starboy مع Waveform وشريط تقدم",
-                    Intent(NowBarActions.ACTION_MEDIA_UPDATE)
-                        .putExtra(NowBarActions.EXTRA_ACTIVE, true)
-                        .putExtra(NowBarActions.EXTRA_TITLE, "Starboy")
-                        .putExtra(NowBarActions.EXTRA_ARTIST, "The Weeknd")
-                        .putExtra(NowBarActions.EXTRA_IS_PLAYING, true)
-                        .putExtra(NowBarActions.EXTRA_PACKAGE, "com.spotify.music")
-                        .putExtra(NowBarActions.EXTRA_DURATION, 230000L)
-                        .putExtra(NowBarActions.EXTRA_POSITION, 95000L)
-                )
-            }
-        }
-        val tTimerBtn = MaterialButton(this).apply {
-            text = "⏱️ تايمر"
-            setOnClickListener {
-                runTestScenario(
-                    "تايمر",
-                    "تظهر كبسولة تايمر بالوقت المتبقي 02:30",
-                    Intent(NowBarActions.ACTION_TIMER_UPDATE)
-                        .putExtra(NowBarActions.EXTRA_ACTIVE, true)
-                        .putExtra(NowBarActions.EXTRA_LABEL, "مؤقت تجريبي")
-                        .putExtra(NowBarActions.EXTRA_REMAINING, "02:30")
-                        .putExtra(NowBarActions.EXTRA_IS_PLAYING, true)
-                        .putExtra(NowBarActions.EXTRA_PACKAGE, "com.google.android.deskclock")
-                )
-            }
-        }
-        val tCallOngoingBtn = MaterialButton(this).apply {
-            text = "📞 مكالمة جارية"
-            setOnClickListener {
-                runTestScenario(
-                    "مكالمة جارية",
-                    "تظهر كبسولة مكالمة نشطة بعدّاد وقت واسم المتصل",
-                    Intent(NowBarActions.ACTION_CALL_UPDATE)
-                        .putExtra(NowBarActions.EXTRA_NOTIF_KEY, "test_call_ongoing")
-                        .putExtra(NowBarActions.EXTRA_ACTIVE, true)
-                        .putExtra(NowBarActions.EXTRA_TITLE, "أحمد علي")
-                        .putExtra(NowBarActions.EXTRA_TEXT, "مكالمة نشطة")
-                        .putExtra(NowBarActions.EXTRA_START_TIME, System.currentTimeMillis() - 45000L)
-                        .putExtra(NowBarActions.EXTRA_PACKAGE, "com.android.dialer")
-                )
-            }
-        }
-        val tCallIncomingBtn = MaterialButton(this).apply {
-            text = "📲 مكالمة واردة"
-            setOnClickListener {
-                runTestScenario(
-                    "مكالمة واردة",
-                    "تظهر كبسولة مكالمة واردة مع Smart Peek",
-                    Intent(NowBarActions.ACTION_CALL_UPDATE)
-                        .putExtra(NowBarActions.EXTRA_NOTIF_KEY, "test_call_incoming")
-                        .putExtra(NowBarActions.EXTRA_ACTIVE, true)
-                        .putExtra(NowBarActions.EXTRA_TITLE, "مكالمة واردة")
-                        .putExtra(NowBarActions.EXTRA_TEXT, "مكالمة واردة...")
-                        .putExtra(NowBarActions.EXTRA_START_TIME, System.currentTimeMillis())
-                        .putExtra(NowBarActions.EXTRA_PACKAGE, "com.android.dialer")
-                )
-            }
-        }
-        val tClearBtn = MaterialButton(this).apply {
-            text = "🧹 مسح كل الاختبار (TEST_CLEAR)"
-            setOnClickListener {
-                runTestScenario(
-                    "مسح الاختبار",
-                    "تختفي كل البطاقات وتتحول Hide reason: no cards",
-                    Intent(NowBarActions.ACTION_TEST_CLEAR)
-                )
-            }
-        }
-        val copyTestLabBtn = MaterialButton(this).apply {
-            text = "📋 نسخ تقرير الاختبارات (${testLabResults.size})"
-            setOnClickListener {
-                val report = buildString {
-                    append("=== NowBar Test Lab Report ===\n")
-                    if (testLabResults.isEmpty()) {
-                        append("(لا توجد نتائج مسجلة بعد)\n")
-                    } else {
-                        testLabResults.forEach { append(it).append('\n') }
-                    }
-                    append("\n--- Last Diagnostics ---\n")
-                    append(lastDiagnosticsReport)
-                }
-                val cm = getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                cm.setPrimaryClip(ClipData.newPlainText("NowBar Test Lab", report))
-                Toast.makeText(this@MainActivity, "تم نسخ تقرير الاختبارات (${testLabResults.size})", Toast.LENGTH_SHORT).show()
-            }
-        }
-        fun recordTestVerdict(verdict: String) {
-            val scenario = lastTestScenario.ifBlank { "بدون سيناريو" }
-            val hideLine = lastDiagnosticsReport.lines().firstOrNull { it.startsWith("Hide reason:") } ?: "Hide reason: ?"
-            testLabResults.add("- [$scenario] => $verdict ($hideLine)")
-            copyTestLabBtn.text = "📋 نسخ تقرير الاختبارات (${testLabResults.size})"
-            Toast.makeText(this@MainActivity, "تم تسجيل: $scenario ($verdict)", Toast.LENGTH_SHORT).show()
-        }
-        val markShownBtn = MaterialButton(this).apply {
-            text = "✅ ظهر"
-            setOnClickListener { recordTestVerdict("ظهر") }
-        }
-        val markHiddenBtn = MaterialButton(this).apply {
-            text = "❌ ما ظهرش"
-            setOnClickListener { recordTestVerdict("ما ظهرش") }
-        }
-        tabDiag.addView(testExpectedView)
-        tabDiag.addView(makeRow(tChargeNormalBtn, tChargeFastBtn))
-        tabDiag.addView(makeRow(tChargeFullBtn, tSysBtBtn))
-        tabDiag.addView(makeRow(tMediaBtn, tTimerBtn))
-        tabDiag.addView(makeRow(tCallOngoingBtn, tCallIncomingBtn))
-        tabDiag.addView(tClearBtn)
-        tabDiag.addView(makeRow(markShownBtn, markHiddenBtn))
-        tabDiag.addView(copyTestLabBtn)
         tabDiag.addView(diagStatusView)
 
         var mainScroll: ScrollView? = null
@@ -1056,11 +916,14 @@ class MainActivity : AppCompatActivity() {
         backBtn.setOnClickListener { showHub() }
 
         val hubItems = listOf(
-            Triple("عام والإشعارات", "شاشة القفل، الصلاحيات، والتطبيقات", Pair("🔔", "#FF3B30")),
-            Triple("الموضع والحجم", "إحداثيات الكبسولة، التدوير، و Face ID", Pair("↔", "#34C759")),
-            Triple("المظهر والأنيميشن", "الحركة، التوهج، وقواعد التجاهل", Pair("✦", "#AF52DE")),
-            Triple("أحداث النظام", "الشحن، البلوتوث، الصوت، ومؤشر الكاميرا", Pair("⚙", "#FF9500")),
-            Triple("التشخيص والنسخ", "اختبارات حية، نسخ احتياطي، وإعادة تشغيل", Pair("⚡", "#0A84FF"))
+            Triple("الأساسي والخصوصية", "التشغيل، الصلاحيات، وقواعد الظهور", Pair("🏠", "#0A84FF")),
+            Triple("الشكل والأحداث", "الموضع، الثيم، الأنيميشن، وأحداث النظام", Pair("🎨", "#34C759")),
+            Triple("النظام والنسخ", "حفظ واسترجاع الإعدادات وإعادة التشغيل", Pair("⚙", "#FF9500"))
+        )
+        val tabGroups = listOf(
+            listOf(tabGeneral),
+            listOf(tabPosition, tabAppearance, tabSystemEvents),
+            listOf(tabDiag)
         )
         hubItems.forEachIndexed { idx, item ->
             if (idx > 0) {
@@ -1119,7 +982,8 @@ class MainActivity : AppCompatActivity() {
                     hubCard.visibility = android.view.View.GONE
                     subNavBar.visibility = android.view.View.VISIBLE
                     subTitleView.text = item.first
-                    tabs.forEachIndexed { j, v -> v.visibility = if (j == idx) android.view.View.VISIBLE else android.view.View.GONE }
+                    val showSet = tabGroups[idx]
+                    tabs.forEach { v -> v.visibility = if (v in showSet) android.view.View.VISIBLE else android.view.View.GONE }
                     backToHub = { showHub() }
                     mainScroll?.scrollTo(0, 0)
                 }

@@ -1,22 +1,19 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Branch: `main`
-- Latest commit: One UI 7 Lock Screen Glass Deck + test-card interaction persistence polish:
-  1. **`NowBarModule.kt`**:
-     - `onUserInteraction` now refreshes `smartPeekUntilMs` (minimum `8s`) so test/preview cards no longer vanish while you tap/interact with them.
-     - `onExpandedChanged(false)` extends peek to `maxOf(eventHideSec, 5) * 1000L` (instead of `2500L`).
-     - Removed concurrent `view.collapse()` call inside `updateVisibility()` when hiding.
-  2. **`MainActivity.kt`**:
-     - Aligned `event_hide_sec` default to `5` (matching slider).
-  3. **`NowBarPillView.kt`**:
-     - Upgraded Lock Screen background to a translucent tinted glass `LayerDrawable` with a crisp `1dp` top specular highlight (while keeping Home `isSlimMini` pure `#000000` AMOLED).
-     - Unified `currentCornerRadiusPx(expanded)` across `outlineProvider`, `createPillBackground`, and `createMediaGradientBackground`.
-     - Set Lock Screen collapsed `minimumHeight = dp(54)` + bold `14sp` tabular numerals (`tnum`) on `compactTitle`/`compactSub`.
-     - Aligned `cardPeekBaseColor(Call)` to green (`#B012261A`) and `Media` to purple (`#B0221638`).
-     - Fixed `splitPill2` pull distance (`-dp(74)`) in `animateSatelliteSwap` and added `scheduleAutoCollapseIfExpanded()` on `ACTION_MOVE` and satellite clicks.
-
-## Next Steps
-1. Install the latest GitHub Actions APK (`Build NowBar APK`), restart SystemUI, and verify:
-   - Tapping `▶` keeps cards alive while interacting/tapping/swiping.
-   - Lock screen displays the `54dp` tinted glass deck with specular top rim, bold tabular text, and clean subtle `stackPeek` underneath.
+- Release: **`v1.0.0`** on branch `main`
+- App UI (`MainActivity.kt`) reorganized into **3 clean daily-driver tabs**:
+  1. **`الأساسي والخصوصية`**: module toggle, notification listener, allowed apps, privacy, display rules, touch/haptics.
+  2. **`الشكل والأحداث`**: position & size (with **Preview toggle** to align even when hidden; removed accidental drag-lock switch), **4 app themes** (`AMOLED أسود`, `داكن أزرق`, `أخضر زمردي`, `رمادي زجاجي`), animation/spring settings (dead `themeBtn` removed), system events & Face ID with inline `▶` preview buttons.
+  3. **`النظام والنسخ`**: compact status line, 1-tap Save/Restore backup (`getExternalFilesDir(null)/NowBarBackup/backup.json`), SystemUI restart, and Reset with `AlertDialog` confirmation (cluttered Diagnostics/Test Lab/JSON picker removed).
+- Header cleaned to **`SweeT Lock`** (removed `"Dynamic Island & Face ID • Poco F3"` subtitle).
+- Code cleanup & polish:
+  - Deleted unused `MorphIslandView.kt`.
+  - Removed dead `smartPopUntilMs` in `NowBarModule.kt`.
+  - Cached `pillScaleCached` and `pillThemeCached` in `NowBarModule.kt` (no `SharedPreferences` reads inside `updateVisibility()`).
+  - Unified `createChargingProgressBackground` radius with `currentCornerRadiusPx(...)` in `NowBarPillView.kt`.
+- All core features verified on POCO F3 (`alioth`, Project Infinity X v4.1, Android 17 AOSP):
+  - `INTERNAL_IPC` signature permission + kill switch + `try/catch` (`docs/S-1.md`).
+  - Coordinated multi-capsule satellites (`Pull & Merge`) on Home.
+  - One UI 7 translucent frosted-glass deck with `1dp` top specular rim on Lock Screen.
+  - Test/preview card persistence during interaction.

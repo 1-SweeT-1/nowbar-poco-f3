@@ -1697,7 +1697,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 waveformView.setPlaying(false)
                 waveformView.visibility = View.GONE
                 quickPlayBtn.visibility = View.GONE
-                val radius = dp(if (isExpanded) 26 else 32).toFloat()
+                val radius = currentCornerRadiusPx(isExpanded)
                 if (isExpanded) {
                     container.background = createPillBackground(true, Color.parseColor("#FF14161D"))
                     mediaProgressBar.isEnabled = false
