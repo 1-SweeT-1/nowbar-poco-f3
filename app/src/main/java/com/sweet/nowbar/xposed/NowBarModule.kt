@@ -588,91 +588,83 @@ private var hideInDnd = false
                 }
             }
 
-            val kic = XposedHelpers.findClassIfExists("com.android.systemui.statusbar.KeyguardIndicationController", classLoader)
-            if (kic != null) {
+            val kicName = "com.android.systemui.statusbar.KeyguardIndicationController"
+            if (XposedHelpers.findClassIfExists(kicName, classLoader) != null) {
                 for (m in listOf("showBiometricMessage", "showTransientIndication")) {
-                    runCatching {
-                        XposedBridge.hookAllMethods(kic, m, object : XC_MethodHook() {
-                            override fun beforeHookedMethod(param: MethodHookParam) {
-                                val cs = param.args.firstOrNull { it is CharSequence } as? CharSequence ?: return
-                                handleIndicationText(cs.toString(), param, false)
-                            }
-                        })
-                        faceHooksMatched++
-                    }
-                }
-            }
-
-            val kitv = XposedHelpers.findClassIfExists("com.android.systemui.statusbar.phone.KeyguardIndicationTextView", classLoader)
-            if (kitv != null) {
-                runCatching {
-                    XposedBridge.hookAllMethods(kitv, "switchIndication", object : XC_MethodHook() {
+                    SafeHook.hookAllMethods(classLoader, kicName, m, object : XC_MethodHook() {
                         override fun beforeHookedMethod(param: MethodHookParam) {
                             val cs = param.args.firstOrNull { it is CharSequence } as? CharSequence ?: return
-                            handleIndicationText(cs.toString(), param, true)
+                            handleIndicationText(cs.toString(), param, false)
                         }
                     })
                     faceHooksMatched++
                 }
+            }
+
+            val kitvName = "com.android.systemui.statusbar.phone.KeyguardIndicationTextView"
+            if (XposedHelpers.findClassIfExists(kitvName, classLoader) != null) {
+                SafeHook.hookAllMethods(classLoader, kitvName, "switchIndication", object : XC_MethodHook() {
+                    override fun beforeHookedMethod(param: MethodHookParam) {
+                        val cs = param.args.firstOrNull { it is CharSequence } as? CharSequence ?: return
+                        handleIndicationText(cs.toString(), param, true)
+                    }
+                })
+                faceHooksMatched++
             }
 
             // Extra biometric unlock & prompt dialog hooks (works both on lock screen AND inside apps like InstaPay)
-            val buc = XposedHelpers.findClassIfExists("com.android.systemui.statusbar.phone.BiometricUnlockController", classLoader)
-            if (buc != null) {
-                runCatching {
-                    XposedBridge.hookAllMethods(buc, "startWakeAndUnlock", object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            mainHandler.post { onFaceUnlockResult(success = true) }
-                        }
-                    })
-                }
+            val bucName = "com.android.systemui.statusbar.phone.BiometricUnlockController"
+            if (XposedHelpers.findClassIfExists(bucName, classLoader) != null) {
+                SafeHook.hookAllMethods(classLoader, bucName, "startWakeAndUnlock", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        mainHandler.post { onFaceUnlockResult(success = true) }
+                    }
+                })
             }
 
-            val authCtrl = XposedHelpers.findClassIfExists("com.android.systemui.biometrics.AuthController", classLoader)
-            if (authCtrl != null) {
-                runCatching {
-                    XposedBridge.hookAllMethods(authCtrl, "showAuthenticationDialog", object : XC_MethodHook() {
+            val authName = "com.android.systemui.biometrics.AuthController"
+            if (XposedHelpers.findClassIfExists(authName, classLoader) != null) {
+                SafeHook.hookAllMethods(classLoader, authName, "showAuthenticationDialog", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        isBiometricDialogVisible = true
+                        biometricDialogFailed = false
+                        mainHandler.post {
+                            pillView?.removeCard("sys_cam")
+                            onFaceUnlockScanning()
+                        }
+                    }
+                })
+                SafeHook.hookAllMethods(classLoader, authName, "onBiometricAuthenticated", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        biometricDialogFailed = false
+                        matchedHookTags.add("AuthCtrl")
+                        mainHandler.post { onFaceUnlockResult(success = true) }
+                    }
+                })
+                for (m in listOf("onBiometricError", "onBiometricHelp")) {
+                    SafeHook.hookAllMethods(classLoader, authName, m, object : XC_MethodHook() {
                         override fun afterHookedMethod(param: MethodHookParam) {
-                            isBiometricDialogVisible = true
-                            biometricDialogFailed = false
                             mainHandler.post {
-                                pillView?.removeCard("sys_cam")
-                                onFaceUnlockScanning()
-                            }
-                        }
-                    })
-                    XposedBridge.hookAllMethods(authCtrl, "onBiometricAuthenticated", object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            biometricDialogFailed = false
-                            matchedHookTags.add("AuthCtrl")
-                            mainHandler.post { onFaceUnlockResult(success = true) }
-                        }
-                    })
-                    for (m in listOf("onBiometricError", "onBiometricHelp")) {
-                        XposedBridge.hookAllMethods(authCtrl, m, object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                mainHandler.post {
-                                    if (m == "onBiometricError") {
-                                        biometricDialogFailed = true
-                                        onFaceUnlockResult(success = false)
-                                    } else if (!biometricDialogFailed) {
-                                        onFaceUnlockScanning()
-                                    }
+                                if (m == "onBiometricError") {
+                                    biometricDialogFailed = true
+                                    onFaceUnlockResult(success = false)
+                                } else if (!biometricDialogFailed) {
+                                    onFaceUnlockScanning()
                                 }
                             }
-                        })
-                    }
-                    for (m in listOf("hideAuthenticationDialog", "closeDialog")) {
-                        XposedBridge.hookAllMethods(authCtrl, m, object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                isBiometricDialogVisible = false
-                                biometricDialogFailed = false
-                                mainHandler.post { onFaceUnlockStopped() }
-                            }
-                        })
-                    }
-                    faceHooksMatched++
+                        }
+                    })
                 }
+                for (m in listOf("hideAuthenticationDialog", "closeDialog")) {
+                    SafeHook.hookAllMethods(classLoader, authName, m, object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            isBiometricDialogVisible = false
+                            biometricDialogFailed = false
+                            mainHandler.post { onFaceUnlockStopped() }
+                        }
+                    })
+                }
+                faceHooksMatched++
             }
 
             // Android 13-16 BiometricPrompt view hooks (works in ALL apps outside lock screen)
