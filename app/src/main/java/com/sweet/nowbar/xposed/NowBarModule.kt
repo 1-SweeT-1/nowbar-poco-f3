@@ -103,6 +103,9 @@ class NowBarModule : IXposedHookLoadPackage {
     private var maxTextLines = 3
     private var showAsNotch = false
     private var quickAnim = false
+    private var springBouncePct = 55
+    private var animSpeedPct = 100
+    private var glowBorder = true
     private var autoColor = true
     private var autoExpand = false
     private var hideInFg = false
@@ -848,6 +851,9 @@ class NowBarModule : IXposedHookLoadPackage {
             maxTextLines = prefs.getInt("max_text_lines", 3)
             showAsNotch = prefs.getBoolean("show_as_notch", false)
             quickAnim = prefs.getBoolean("quick_anim", false)
+            springBouncePct = prefs.getInt("spring_bounce", 55)
+            animSpeedPct = prefs.getInt("anim_speed_pct", 100)
+            glowBorder = prefs.getBoolean("glow_border", true)
             autoColor = prefs.getBoolean("auto_color", true)
             autoExpand = prefs.getBoolean("auto_expand", false)
             hideInFg = prefs.getBoolean("hide_in_fg", false)
@@ -1048,7 +1054,7 @@ class NowBarModule : IXposedHookLoadPackage {
             view.setUseMonetAccent(useMonetAccent)
             syncRomRuntimeState(context, view)
             view.setSmartPrivacy(smartPrivacyEnabled, hideLockApps)
-            view.setAppearancePrefs(edgeRounding, maxWidthPct, maxTextLines, showAsNotch, quickAnim, autoColor)
+            view.setAppearancePrefs(edgeRounding, maxWidthPct, maxTextLines, showAsNotch, quickAnim, autoColor, springBouncePct, animSpeedPct, glowBorder)
             attachCameraLockOverlay(context, wm)
             val km = context.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
             isKeyguardShowing = km?.isKeyguardLocked ?: false
@@ -1380,6 +1386,9 @@ class NowBarModule : IXposedHookLoadPackage {
                         maxTextLines = intent.getIntExtra(NowBarActions.EXTRA_MAX_TEXT_LINES, maxTextLines)
                         showAsNotch = intent.getBooleanExtra(NowBarActions.EXTRA_SHOW_AS_NOTCH, showAsNotch)
                         quickAnim = intent.getBooleanExtra(NowBarActions.EXTRA_QUICK_ANIM, quickAnim)
+                        springBouncePct = intent.getIntExtra(NowBarActions.EXTRA_SPRING_BOUNCE, springBouncePct)
+                        animSpeedPct = intent.getIntExtra(NowBarActions.EXTRA_ANIM_SPEED_PCT, animSpeedPct)
+                        glowBorder = intent.getBooleanExtra(NowBarActions.EXTRA_GLOW_BORDER, glowBorder)
                         autoColor = intent.getBooleanExtra(NowBarActions.EXTRA_AUTO_COLOR, autoColor)
                         autoExpand = intent.getBooleanExtra(NowBarActions.EXTRA_AUTO_EXPAND, autoExpand)
                         hideInFg = intent.getBooleanExtra(NowBarActions.EXTRA_HIDE_IN_FG, hideInFg)
@@ -1427,6 +1436,9 @@ class NowBarModule : IXposedHookLoadPackage {
                             .putInt("max_text_lines", maxTextLines)
                             .putBoolean("show_as_notch", showAsNotch)
                             .putBoolean("quick_anim", quickAnim)
+                            .putInt("spring_bounce", springBouncePct)
+                            .putInt("anim_speed_pct", animSpeedPct)
+                            .putBoolean("glow_border", glowBorder)
                             .putBoolean("auto_color", autoColor)
                             .putBoolean("auto_expand", autoExpand)
                             .putBoolean("hide_in_fg", hideInFg)
@@ -1462,7 +1474,7 @@ class NowBarModule : IXposedHookLoadPackage {
                         applyCameraOverlayAppearance()
                         syncRomRuntimeState(ctx, view)
                         view.setSmartPrivacy(smartPrivacyEnabled, hideLockApps)
-                        view.setAppearancePrefs(edgeRounding, maxWidthPct, maxTextLines, showAsNotch, quickAnim, autoColor)
+                        view.setAppearancePrefs(edgeRounding, maxWidthPct, maxTextLines, showAsNotch, quickAnim, autoColor, springBouncePct, animSpeedPct, glowBorder)
                         applyWindowPosition()
                         updateVisibility()
                     }

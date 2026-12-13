@@ -72,6 +72,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     private var maxWidthPct = 100
     private var showAsNotch = false
     private var quickAnim = false
+    private var springBouncePct = 55
+    private var animSpeedPct = 100
+    private var glowBorderEnabled = true
     private var autoColor = true
     private var wasChargingActive = false
     private var isDraggingPosition = false
@@ -834,7 +837,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
         ObjectAnimator.ofInt(mediaProgressBar, "progress", mediaProgressBar.progress, clamped).apply {
             duration = 280L
-            interpolator = oneUiInterpolator
+            interpolator = if (expanding && springBouncePct > 5) OvershootInterpolator(0.45f + (springBouncePct / 100f) * 1.15f) else oneUiInterpolator
             start()
         }
     }
@@ -851,14 +854,19 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         textLines: Int,
         notch: Boolean,
         quick: Boolean,
-        autoCol: Boolean
+        autoCol: Boolean,
+        bouncePct: Int = springBouncePct,
+        speedPct: Int = animSpeedPct,
+        glowBorder: Boolean = glowBorderEnabled
     ) {
         val newEdge = edgePct.coerceIn(20, 100)
         val newWidth = widthPct.coerceIn(70, 100)
         val newLines = textLines.coerceIn(2, 8)
         if (edgeRoundingPct == newEdge && maxWidthPct == newWidth &&
             expandedInfoText.maxLines == newLines && showAsNotch == notch &&
-            quickAnim == quick && autoColor == autoCol
+            quickAnim == quick && autoColor == autoCol &&
+            springBouncePct == bouncePct.coerceIn(0, 100) && animSpeedPct == speedPct.coerceIn(50, 150) &&
+            glowBorderEnabled == glowBorder
         ) return
         edgeRoundingPct = newEdge
         maxWidthPct = newWidth
@@ -866,6 +874,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         showAsNotch = notch
         quickAnim = quick
         autoColor = autoCol
+        springBouncePct = bouncePct.coerceIn(0, 100)
+        animSpeedPct = speedPct.coerceIn(50, 150)
+        glowBorderEnabled = glowBorder
         render()
     }
 
@@ -887,8 +898,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
 
     private fun buildMorphTransition(expanding: Boolean): TransitionSet {
         // Stagger & timing matched to MorphIslandView tokens, scaled by ROM ANIMATOR_DURATION_SCALE
-        val scale = if (isPowerSaveMode) 0f else romAnimScale
-        val baseBounds = if (quickAnim) (if (expanding) 165L else 120L) else (if (expanding) 300L else 220L)
+        val speedFactor = 100f / animSpeedPct.coerceIn(50, 150).toFloat()
+        val scale = (if (isPowerSaveMode) 0f else romAnimScale) * speedFactor
+        val baseBounds = if (quickAnim) (if (expanding) 185L else 135L) else (if (expanding) 330L else 240L)
         val durBounds = (baseBounds * scale).toLong().coerceAtLeast(0L)
         val durFadeOut = ((if (quickAnim) 55L else 100L) * scale).toLong().coerceAtLeast(0L)
         val durFadeIn = ((if (quickAnim) 95L else 180L) * scale).toLong().coerceAtLeast(0L)
@@ -896,7 +908,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             ordering = TransitionSet.ORDERING_TOGETHER
             addTransition(ChangeBounds().apply {
                 duration = durBounds
-                interpolator = oneUiInterpolator
+                interpolator = if (expanding && springBouncePct > 5) OvershootInterpolator(0.45f + (springBouncePct / 100f) * 1.15f) else oneUiInterpolator
             })
             addTransition(Fade(Fade.OUT).apply {
                 duration = durFadeOut
@@ -929,13 +941,18 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         onExpandedChanged?.invoke(expanding)
         scheduleAutoCollapseIfExpanded()
         render()
-        container.scaleX = if (expanding) 0.96f else 1.02f
-        container.scaleY = if (expanding) 0.96f else 1.02f
+        val sf = 100f / animSpeedPct.coerceIn(50, 150).toFloat()
+        val pulseDur = ((if (quickAnim) 190L else 300L) * sf).toLong().coerceAtLeast(80L)
+        val bounceT = 0.5f + (springBouncePct / 100f) * 1.35f
+        container.pivotX = (container.width / 2f).coerceAtLeast(1f)
+        container.pivotY = 0f
+        container.scaleX = if (expanding) 0.93f else 1.03f
+        container.scaleY = if (expanding) 0.90f else 1.03f
         container.animate()
             .scaleX(1f)
             .scaleY(1f)
-            .setDuration(260L)
-            .setInterpolator(oneUiInterpolator)
+            .setDuration(pulseDur)
+            .setInterpolator(if (springBouncePct > 5) OvershootInterpolator(bounceT) else oneUiInterpolator)
             .start()
         if (expanding) {
             if (expandedInfoText.visibility == View.VISIBLE) {
