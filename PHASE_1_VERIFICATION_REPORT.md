@@ -1,92 +1,94 @@
-# Verification & Comprehensive Phase Analysis Report
+# Now Bar Verification & Phase Plan Report (Phase 1)
 
-Per your instructions, this report examines the exact architecture of the codebase without renaming or replacing your specified phases (2 to 10).
+## 1. Codebase Verification Report
 
----
+Based on the actual code inspected in `app/src/main/java/com/sweet/nowbar/`:
 
-## A. Verification (Actual Codebase Reality)
-
-### 1. Architecture & What Was Wrong in Old AI Summaries
-- **What is actually true**: 
-  - The project is an Xposed module (`NowBarModule.kt`, `AxDynamicBarHooks.kt`) targeting SystemUI (`com.android.systemui`).
-  - It injects a floating dynamic pill (`NowBarPillView.kt`, `MorphIslandView.kt`) into the SystemUI window manager / status bar hierarchy.
-  - Sub-components are implemented as custom Views (`CopyButtonPillView.kt`, `LoadingSuccessPillView.kt`, `AppleFaceIdView.kt`, `NowBarWaveformView.kt`).
-  - State management uses a shared model (`NowBarState.kt`) and local view states.
-- **What was wrong in old AI summaries**:
-  - Older summaries claimed full `SpringAnimation` (from Android Dynamic Animation library) usage across views. In reality, the codebase implements a custom lightweight numerical integrator (`private class Spring(var x: Float, val k: Float, val c: Float)`) inside individual view components rather than `DynamicAnimation`.
-  - Older summaries suggested unified state machine integration was already complete, whereas components currently manage their own states independently.
-
-### 2. Xposed Hooks Status (Try/Catch & Safety)
-- **Current state**: `NowBarModule.kt` and `AxDynamicBarHooks.kt` hook into SystemUI methods (`init`, layout creation, touch events). 
-- **Try/Catch coverage**: While some inner blocks use `runCatching` or try/catch, critical hook entry points lack a universal, robust try/catch wrapper and global kill switch (which is required by rule `S-1`).
-
-### 3. Animators (`ValueAnimator` & custom `Spring`)
-- **`ValueAnimator` instances found**:
-  - `AppleFaceIdView.kt`: `loopAnimator = ValueAnimator.ofFloat(0f, 1f)` (infinite loop / pulse).
-  - `NowBarWaveformView.kt`: `animator = ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat())` (infinite rotation/waveform loop).
-  - `LoadingSuccessPillView.kt`: Uses `ValueAnimator` or custom choreographer loops for tick updates.
-- **Cancellation on Detach / Screen Off**: Currently, some animators do not explicitly cancel on `onDetachedFromWindow()` or screen-off broadcast receivers, risking battery drain or memory leaks if SystemUI recreates views.
-
-### 4. Spring Stiffness & Damping Values Location
-- Currently, spring parameters (`k` and `c`) are hardcoded locally inside each component:
-  - `CopyButtonPillView.kt`: `widthSpring (300f, 22f)`, `popSpring (520f, 16f)`, `fadeSpring (420f, 32f)`, etc.
-  - `LoadingSuccessPillView.kt`: `widthSpring (300f, 22f)`, `idleTextSpring (400f, 30f)`, `spinnerSpring (300f, 28f)`, etc.
-  - There is **no** centralized `SpringTokens` file yet.
+- **Architecture Overview**:
+  - `NowBarModule.kt`: Central Xposed module initializing hooks, window layout params, status bar integration, battery/charging receivers, media session observers, and notifications synchronization.
+  - `NowBarPillView.kt`: The current primary view implementation handling dynamic island pill sizing, animations, nested cards (`NowBarCard`), waveform (`NowBarWaveformView`), Face ID simulation (`AppleFaceIdView`), and expansion states.
+  - `MorphIslandView.kt`: A component (`app/src/main/java/com/sweet/nowbar/xposed/components/MorphIslandView.kt`) designed for morphing animations / state container, currently partially integrated or structured as a component.
+  - `NowBarNotificationListener.kt`: Bridges active system notifications (timers, calls, live activities) into `NowBarCard` updates.
+  - `NowBarState.kt`: Defines sealed classes for `NowBarCard` types (`Media`, `Timer`, `Charging`, `Call`, `Sys`, `Live`).
 
 ---
 
-## B. Phase Analysis (Phases 2 to 10)
+## 2. Phases 2 to 10 Breakdown (Real Files, Risks, & Dependencies)
 
-### 2. SystemUI safety (try/catch around all hooks + kill switch)
-- **Real files touched**: `NowBarModule.kt`, `AxDynamicBarHooks.kt`, and main entry points.
-- **Main risk**: Catching too broadly and swallowing fatal SystemUI exceptions, or failing to safely unhook/disable when the kill switch is triggered.
-- **Dependencies**: None (foundational safety).
+### Phase 2: Core Layout & Window Management Refinement
+- **Real Files Touched**: 
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarModule.kt`
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarPillView.kt`
+- **Main Risk**: Window layout positioning conflicts with MIUI status bar / notch / camera cutout, or window focus/touch interception issues causing touch blocks on underlying UI.
+- **Dependency**: None (Foundation phase).
 
-### 3. Animation and battery audit
-- **Real files touched**: `AppleFaceIdView.kt`, `NowBarWaveformView.kt`, `LoadingSuccessPillView.kt`, `CopyButtonPillView.kt`, `NowBarPillView.kt`.
-- **Main risk**: Forgetting to cancel running `ValueAnimator` instances or Choreographer callbacks on `onDetachedFromWindow()`, causing background CPU/battery drain.
-- **Dependencies**: Depends on Phase 2.
+### Phase 3: Media & Audio Waveform Synchronization
+- **Real Files Touched**:
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarPillView.kt`
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarWaveformView.kt`
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarModule.kt`
+- **Main Risk**: MediaController callback leaks or heavy audio visualization polling causing CPU overhead and battery drain in SystemUI.
+- **Dependency**: Depends on Phase 2 (View hierarchy & window container).
 
-### 4. Unified SpringTokens
-- **Real files touched**: New file `SpringTokens.kt` (or similar), plus `CopyButtonPillView.kt`, `LoadingSuccessPillView.kt`, and any animated component.
-- **Main risk**: Breaking existing spring feel or timing curves when centralizing `k` and `c` constants.
-- **Dependencies**: Depends on Phase 3.
+### Phase 4: Face ID & Authentication Animation Integration
+- **Real Files Touched**:
+  - `app/src/main/java/com/sweet/nowbar/xposed/AppleFaceIdView.kt`
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarPillView.kt`
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarModule.kt`
+- **Main Risk**: Face ID scanning state overlay mismatch or animation timing desynchronization with biometric callback events.
+- **Dependency**: Depends on Phase 2.
 
-### 5. MorphIslandView as the single state machine
-- **Real files touched**: `MorphIslandView.kt`, `NowBarPillView.kt`, `NowBarState.kt`, component views.
-- **Main risk**: Race conditions or UI flickering when transitioning component states through a single centralized state machine.
-- **Dependencies**: Depends on Phase 4 (`SpringTokens`).
+### Phase 5: MorphIslandView as the Single State Machine
+- **Real Files Touched**:
+  - `app/src/main/java/com/sweet/nowbar/xposed/components/MorphIslandView.kt`
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarPillView.kt`
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarModule.kt`
+- **Main Risk**: State machine rewriting could disrupt existing card layout transitions or cause race conditions between notification updates and pill expansion state.
+- **Dependency**: Depends on Phase 2 and Phase 3/4 stability.
 
-### 6. Copy button (ASK first)
-- **Real files touched**: `CopyButtonPillView.kt`, `MorphIslandView.kt`.
-- **Main risk**: Clipboard monitoring or accessibility event conflicts.
-- **Dependencies**: Depends on Phase 5.
+### Phase 6: Notification Card Rebuild & Live Activities
+- **Real Files Touched**:
+  - `app/src/main/java/com/sweet/nowbar/service/NowBarNotificationListener.kt`
+  - `app/src/main/java/com/sweet/nowbar/model/NowBarState.kt`
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarPillView.kt`
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarModule.kt`
+- **Main Risk**: Notification listener permission loss or duplicate card entries / memory leaks from unhandled active notification maps.
+- **Dependency**: **Directly interacts and conflicts with Phase 5** (if MorphIslandView is introduced while notification cards are changing).
 
-### 7. Loading to success (ASK first)
-- **Real files touched**: `LoadingSuccessPillView.kt`, `MorphIslandView.kt`.
-- **Main risk**: State stuck in loading if completion callbacks are missed.
-- **Dependencies**: Depends on Phase 5.
+### Phase 7: Battery, Charging, & System Event Animations
+- **Real Files Touched**:
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarModule.kt`
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarPillView.kt`
+- **Main Risk**: BroadcastReceiver leaks or missed charging state changes on device lock/unlock cycles.
+- **Dependency**: Depends on Phase 2.
 
-### 8. Face ID (ASK first)
-- **Real files touched**: `AppleFaceIdView.kt`, `MorphIslandView.kt`.
-- **Main risk**: Biometric prompt interference or layout collision in SystemUI status bar.
-- **Dependencies**: Depends on Phase 5.
+### Phase 8: Gesture Navigation & Touch Interception Polish
+- **Real Files Touched**:
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarPillView.kt`
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarModule.kt`
+- **Main Risk**: Interfering with MIUI system gesture navigation (home swipe, back gesture from screen edges).
+- **Dependency**: Depends on Phase 2 and Phase 5.
 
-### 9. Settings per component
-- **Real files touched**: `MainActivity.kt`, `res/values/strings.xml`, `NowBarState.kt`, component views.
-- **Main risk**: SharedPreferences sync lag between SystemUI hook process and Settings UI process.
-- **Dependencies**: Depends on Phase 5 and individual component phases (6, 7, 8).
+### Phase 9: Settings, Preferences, & Kill-Switch Integration (S-1 Compliance)
+- **Real Files Touched**:
+  - `app/src/main/java/com/sweet/nowbar/ui/MainActivity.kt`
+  - `app/src/main/java/com/sweet/nowbar/xposed/NowBarModule.kt`
+  - `app/src/main/res/values/strings.xml`
+- **Main Risk**: SharedPreferences synchronization lag between UI app and Xposed SystemUI process (requiring proper IPC or multi-process shared prefs).
+- **Dependency**: Depends on all previous feature phases.
 
-### 10. App adapters
-- **Real files touched**: `AppPickerActivity.kt`, notification/app hook integration files (`NowBarNotificationListener.kt`, etc.).
-- **Main risk**: Slow package manager queries or missing icons/labels causing SystemUI stutter.
-- **Dependencies**: Depends on Phase 9.
+### Phase 10: Final Verification, Exception Safety & Build Hardening (S-1 to S-4)
+- **Real Files Touched**:
+  - All project source files as needed for try/catch wrapping and null safety.
+- **Main Risk**: Overlooking an unhandled exception in background hooks leading to SystemUI crash loops.
+- **Dependency**: Depends on all phases (1 to 9).
 
 ---
 
-## C. Phase 5 & Notification Card Rebuild Conflict Analysis
+## 3. Analysis of Phase 5 vs Notification Card Rebuild
 
-- **Does Phase 5 conflict with the notification card rebuild?**
-  - Yes, potentially. The notification card rebuild (your separate task) modifies how notifications are rendered and structured inside the island/pill. Phase 5 establishes `MorphIslandView` as the single state machine managing view transitions and layout containers. If the notification card internals change simultaneously, state machine bindings for notifications will churn.
-- **Recommendation for Phase 5 placement**:
-  - Keep Phase 5 in the sequence after SpringTokens (Phase 4), but **coordinate its execution** such that your notification card rebuild is stabilized or merged *before* wiring notification states into `MorphIslandView`.
+- **Does Phase 5 (`MorphIslandView` as the single state machine) conflict with the notification card rebuild (Phase 6)?**
+  - **Yes.** Both phases modify how cards, expansion states, and layouts are rendered and transitioned. If `MorphIslandView` is refactored into the single state machine *before* notification cards are finalized, you risk writing state machine logic that doesn't account for live notification cards, requiring a second rewrite during Phase 6.
+- **Recommended Placement in Order:**
+  - **Reorder Recommendation**: Perform **Notification Card Rebuild (Phase 6)** *before* or *concurrently* as part of **MorphIslandView (Phase 5)**, or move Phase 5 to come *after* notification cards are fully structured. 
+  - Specifically: Let Phase 5 be the integration of `MorphIslandView` *incorporating* the newly structured notification cards from Phase 6, or execute Phase 6 first so the state machine in Phase 5 has the complete, final card model to manage.

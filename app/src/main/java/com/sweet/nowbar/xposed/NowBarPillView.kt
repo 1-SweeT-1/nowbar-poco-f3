@@ -98,7 +98,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             if (visibility == View.VISIBLE) {
                 val elapsedSec = ((System.currentTimeMillis() - call.startTimeMs) / 1000L).coerceAtLeast(0L)
                 val timerStr = String.format("%02d:%02d", elapsedSec / 60L, elapsedSec % 60L)
-                val isSlimMini = miniMode && !isExpanded
+                val isSlimMini = !isExpanded && !isAodMode
                 compactTitle.text = if (isSlimMini) timerStr else call.callerName
                 compactSub.text = if (isExpanded) "${call.statusText} • $timerStr" else timerStr
                 autoCollapseHandler.postDelayed(this, 1000L)
@@ -718,7 +718,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
 
     fun setMiniMode(mini: Boolean) {
         if (miniMode != mini) {
-            miniMode = mini
+            miniMode = true
             render()
         }
     }
@@ -733,14 +733,14 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
 
     fun setPillTheme(theme: Int) {
         if (pillTheme != theme) {
-            pillTheme = theme
+            pillTheme = 0
             render()
         }
     }
 
     fun setUseMonetAccent(enabled: Boolean) {
         if (useMonetAccent != enabled) {
-            useMonetAccent = enabled
+            useMonetAccent = false
             render()
         }
     }
@@ -871,9 +871,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         edgeRoundingPct = newEdge
         maxWidthPct = newWidth
         expandedInfoText.maxLines = newLines
-        showAsNotch = notch
+        showAsNotch = true
         quickAnim = quick
-        autoColor = autoCol
+        autoColor = false
         springBouncePct = bouncePct.coerceIn(0, 100)
         animSpeedPct = speedPct.coerceIn(50, 150)
         glowBorderEnabled = glowBorder
@@ -1140,7 +1140,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             wasChargingActive = false
         }
 
-        val isSlimMini = miniMode && !isExpanded
+        val isSlimMini = !isExpanded && !isAodMode
         val expandedWidthDp = (292 * maxWidthPct / 100f).toInt().coerceIn(210, 320)
         val miniWidthDp = when (miniSizeMode) {
             0 -> 144
@@ -1659,7 +1659,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     private fun createPillBackground(expanded: Boolean, color: Int): GradientDrawable {
         val isMiniNow = miniMode && !expanded
         val followLight = pillTheme == 3 && isSystemLightTheme() && !isMiniNow
-        val themedColor = when {
+        val themedColor = Color.BLACK; val _unused = when {
             isMiniNow && color == Color.parseColor("#FF14161D") -> Color.BLACK
             followLight -> Color.parseColor("#F5F2F4F8")
             pillTheme == 1 -> (color and 0x00FFFFFF) or (0xBF shl 24)
@@ -1670,7 +1670,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         return GradientDrawable().apply {
             setColor(themedColor)
             if (showAsNotch && miniMode && !expanded) {
-                cornerRadii = floatArrayOf(0f, 0f, 0f, 0f, baseRadius, baseRadius, baseRadius, baseRadius)
+                cornerRadius = baseRadius
             } else {
                 cornerRadius = baseRadius
             }

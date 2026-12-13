@@ -849,7 +849,7 @@ class NowBarModule : IXposedHookLoadPackage {
             edgeRounding = prefs.getInt("edge_rounding", 100)
             maxWidthPct = prefs.getInt("max_width_pct", 100)
             maxTextLines = prefs.getInt("max_text_lines", 3)
-            showAsNotch = prefs.getBoolean("show_as_notch", false)
+            showAsNotch = true
             quickAnim = prefs.getBoolean("quick_anim", false)
             springBouncePct = prefs.getInt("spring_bounce", 55)
             animSpeedPct = prefs.getInt("anim_speed_pct", 100)
@@ -1384,7 +1384,7 @@ class NowBarModule : IXposedHookLoadPackage {
                         edgeRounding = intent.getIntExtra(NowBarActions.EXTRA_EDGE_ROUNDING, edgeRounding)
                         maxWidthPct = intent.getIntExtra(NowBarActions.EXTRA_MAX_WIDTH_PCT, maxWidthPct)
                         maxTextLines = intent.getIntExtra(NowBarActions.EXTRA_MAX_TEXT_LINES, maxTextLines)
-                        showAsNotch = intent.getBooleanExtra(NowBarActions.EXTRA_SHOW_AS_NOTCH, showAsNotch)
+                        showAsNotch = true
                         quickAnim = intent.getBooleanExtra(NowBarActions.EXTRA_QUICK_ANIM, quickAnim)
                         springBouncePct = intent.getIntExtra(NowBarActions.EXTRA_SPRING_BOUNCE, springBouncePct)
                         animSpeedPct = intent.getIntExtra(NowBarActions.EXTRA_ANIM_SPEED_PCT, animSpeedPct)
@@ -1537,7 +1537,7 @@ class NowBarModule : IXposedHookLoadPackage {
                 lp.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
                 lp.x = (homeOffsetX * density).toInt()
                 val baseTop = if (showAsNotch) 0 else 6
-                lp.y = if (isCardExpanded) (32 * density).toInt() else ((baseTop + homeOffsetY) * density).toInt()
+                lp.y = if (isCardExpanded) (32 * density).toInt() else 0
             } else {
                 lp.flags = lp.flags and WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS.inv()
                 lp.gravity = if (homeTop) {
@@ -1677,7 +1677,7 @@ class NowBarModule : IXposedHookLoadPackage {
         lastShouldShow = shouldShow
         val isSmartPop = !isKeyguardShowing && SystemClock.elapsedRealtime() < smartPopUntilMs
         view.setAodMode(allowAodPeek && !isRealLockScreen)
-        view.setMiniMode(!isKeyguardShowing && isUnlockedStatusBar && !isCardExpanded && !isSmartPop)
+        view.setMiniMode(!isKeyguardShowing && !isCardExpanded)
 
         val kscUnlocked = keyguardStateControllerRef?.let { ref ->
             runCatching { XposedHelpers.callMethod(ref, "canDismissLockScreen") as? Boolean }.getOrNull()
