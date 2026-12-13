@@ -858,6 +858,7 @@ private var hideInDnd = false
             autoColor = prefs.getBoolean("auto_color", true)
             autoExpand = prefs.getBoolean("auto_expand", false)
             hideInFg = prefs.getBoolean("hide_in_fg", false)
+            hideInDnd = prefs.getBoolean("hide_in_dnd", false)
             systemEvents = prefs.getBoolean("system_events", true)
             showCameraEvent = prefs.getBoolean("show_camera_event", true)
             sysBtEvents = prefs.getBoolean("sys_bt_events", true)
@@ -1393,6 +1394,7 @@ private var hideInDnd = false
                         autoColor = intent.getBooleanExtra(NowBarActions.EXTRA_AUTO_COLOR, autoColor)
                         autoExpand = intent.getBooleanExtra(NowBarActions.EXTRA_AUTO_EXPAND, autoExpand)
                         hideInFg = intent.getBooleanExtra(NowBarActions.EXTRA_HIDE_IN_FG, hideInFg)
+                        hideInDnd = intent.getBooleanExtra(NowBarState.EXTRA_HIDE_IN_DND, hideInDnd)
                         systemEvents = intent.getBooleanExtra(NowBarActions.EXTRA_SYSTEM_EVENTS, systemEvents)
                         showCameraEvent = intent.getBooleanExtra(NowBarActions.EXTRA_SHOW_CAMERA_EVENT, showCameraEvent)
                         sysBtEvents = intent.getBooleanExtra(NowBarActions.EXTRA_SYS_BT_EVENTS, sysBtEvents)
@@ -1443,6 +1445,7 @@ private var hideInDnd = false
                             .putBoolean("auto_color", autoColor)
                             .putBoolean("auto_expand", autoExpand)
                             .putBoolean("hide_in_fg", hideInFg)
+                            .putBoolean("hide_in_dnd", hideInDnd)
                             .putBoolean("system_events", systemEvents)
                             .putBoolean("show_camera_event", showCameraEvent)
                             .putBoolean("sys_bt_events", sysBtEvents)
@@ -1597,17 +1600,25 @@ private var hideInDnd = false
             state != Display.STATE_DOZE_SUSPEND
     }
 
+    private var lastSysSig = ""
+    private var lastSysMs = 0L
+    private val sysRuns = mutableMapOf<String, Runnable>()
+
     private fun showTransientSystemEvent(id: String, title: String, subtitle: String, iconType: String) {
         val view = pillView ?: return
+        val now = SystemClock.elapsedRealtime()
+        val sig = "$id:$title:$subtitle"
+        if (sig == lastSysSig && now - lastSysMs < 1500L) return
+        lastSysSig = sig; lastSysMs = now
         val durMs = systemEventSec * 1000L
         temporarilyHidden = false
         view.updateCard(NowBarCard.SystemEvent(id, title, subtitle, iconType))
-        smartPeekUntilMs = SystemClock.elapsedRealtime() + durMs
+        smartPeekUntilMs = now + durMs
         mainHandler.removeCallbacks(smartPeekClearRunnable)
-        mainHandler.postDelayed({
-            view.removeCard("sys_$id")
-            updateVisibility()
-        }, durMs + 100L)
+        sysRuns.remove(id)?.let { mainHandler.removeCallbacks(it) }
+        val r = Runnable { sysRuns.remove(id); view.removeCard("sys_$id"); updateVisibility() }
+        sysRuns[id] = r
+        mainHandler.postDelayed(r, durMs + 100L)
         updateVisibility()
     }
 
@@ -1666,11 +1677,12 @@ private var hideInDnd = false
         val allowAodPeek = aodPeek && romAodOn && isAodScreen && !isBouncerShowing && view.getCardCount() > 0 && !temporarilyHidden
 
         val hiddenForFg = !isKeyguardShowing && isTopAppMatchingCard(ctx, view)
+        val hiddenForDnd = hideInDnd && ((ctx.getSystemService(android.app.NotificationManager::class.java)?.currentInterruptionFilter ?: 1) > 1)
         val hiddenForLockApp = isKeyguardShowing && (view.getTopCardPackage()?.let { hideLockApps.contains(it) } == true)
         val anyShadeOpen = isShadeExpanded || isQsExpanded || isShadeWinExpanded || statusBarState == 2
         val isRealLockScreen = isKeyguardShowing && !isAodOrOff && !isKeyguardOccluded && !isBouncerShowing && !hiddenForLockApp && !anyShadeOpen && !temporarilyHidden
-        val isUnlockedStatusBar = !isKeyguardShowing && !isAodOrOff && !anyShadeOpen && !hiddenForFg && statusBarPill && view.hasStatusBarOngoingCard() && !temporarilyHidden
-        val isSmartUnlocked = !isKeyguardShowing && !isAodOrOff && !anyShadeOpen && !hiddenForFg && (showOnHome || statusBarPill) && !temporarilyHidden &&
+        val isUnlockedStatusBar = !isKeyguardShowing && !isAodOrOff && !anyShadeOpen && !hiddenForFg && !hiddenForDnd && statusBarPill && view.hasStatusBarOngoingCard() && !temporarilyHidden
+        val isSmartUnlocked = !isKeyguardShowing && !isAodOrOff && !anyShadeOpen && !hiddenForFg && !hiddenForDnd && (showOnHome || statusBarPill) && !temporarilyHidden &&
             (isCardExpanded || SystemClock.elapsedRealtime() < smartPeekUntilMs)
 
         val shouldShow = moduleEnabled && showCustomOverlay && !isLandscape &&

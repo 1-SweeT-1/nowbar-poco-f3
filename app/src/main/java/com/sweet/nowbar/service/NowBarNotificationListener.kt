@@ -48,7 +48,7 @@ class NowBarNotificationListener : NotificationListenerService() {
             when (intent.action) {
                 NotificationManager.ACTION_INTERRUPTION_FILTER_CHANGED -> {
                     val ignoreDnd = getSharedPreferences("nowbar_prefs", Context.MODE_PRIVATE)
-                        .getBoolean("ignore_dnd", false)
+                        .getBoolean("hide_in_dnd", false)
                     if (ignoreDnd) {
                         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
                         val filter = nm?.currentInterruptionFilter ?: NotificationManager.INTERRUPTION_FILTER_ALL
@@ -339,7 +339,7 @@ class NowBarNotificationListener : NotificationListenerService() {
     private fun scanLiveAppNotifications() {
         val prefs = getSharedPreferences("nowbar_prefs", Context.MODE_PRIVATE)
         val allowed = prefs.getStringSet("allowed_apps", emptySet()) ?: emptySet()
-        val ignoreDnd = prefs.getBoolean("ignore_dnd", false)
+        val ignoreDnd = prefs.getBoolean("hide_in_dnd", false)
         val ignoreNonRemovable = prefs.getBoolean("ignore_non_removable", false)
         if (ignoreDnd) {
             val nm = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
