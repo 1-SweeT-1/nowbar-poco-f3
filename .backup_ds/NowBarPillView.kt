@@ -61,7 +61,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     private var smartPrivacyApps: Set<String> = emptySet()
     private var autoCollapseDelayMs = 4000L
     private var activeReplyNotifKey: String = ""
-    private var miniMode = false
+    private var miniMode = true
     private var miniSizeMode = 1 // 0 = slim (144dp), 1 = medium (168dp), 2 = full (216dp)
     private var isAodMode = false
     private var pillTheme = 0 // 0=dark, 1=glass, 2=tinted, 3=follow system
@@ -70,9 +70,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     private var isPowerSaveMode = false
     private var edgeRoundingPct = 100
     private var maxWidthPct = 100
-    private var showAsNotch = false
+    private var showAsNotch = true
     private var quickAnim = false
-    private var autoColor = true
+    private var autoColor = false
     private var wasChargingActive = false
     private var isDraggingPosition = false
     private var lastRawX = 0f
@@ -1244,7 +1244,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     artView.layoutParams = (artView.layoutParams as LinearLayout.LayoutParams).apply {
                         width = iconSize
                         height = iconSize
-                        marginEnd = dp(if (isSlimMini) 6 else 10)
+                        marginEnd = dp(if (isSlimMini) 24 else 10)
                     }
                     artView.setImageBitmap(bmp)
                     artView.visibility = View.VISIBLE
@@ -1255,11 +1255,11 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     iconBadge.setImageDrawable(NowBarIcons.bolt(Color.parseColor("#30D158")))
                 }
                 waveformView.setAccentColor(Color.parseColor("#30D158"))
-                waveformView.setPlaying(true)
+                ensureDsGestures(); dynamicRimColor = 0xFF30D158.toInt(); artView.foreground = null; ensureDsGestures(); dynamicRimColor = 0xFF30D158.toInt(); artView.foreground = null; waveformView.setPlaying(true)
                 waveformView.visibility = View.VISIBLE
                 quickPlayBtn.visibility = View.GONE
                 mediaProgressRow.visibility = View.GONE
-                container.background = createPillBackground(isExpanded, Color.parseColor("#FF12261A"))
+                container.background = createPillBackground(isExpanded, Color.parseColor("#FF000000"))
 
                 val elapsedSec = ((System.currentTimeMillis() - card.startTimeMs) / 1000L).coerceAtLeast(0L)
                 val mm = elapsedSec / 60L
@@ -1315,7 +1315,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     artView.visibility = View.VISIBLE
                     iconBadge.visibility = View.GONE
                     val accent = getCachedAccent(card.artBytes, bmp)
-                    waveformView.setAccentColor(accent)
+                    ensureDsGestures(); dynamicRimColor = accent; applyIconProgressRing(mediaProgressBar.progress / 10, accent); ensureDsGestures(); dynamicRimColor = accent; applyIconProgressRing(mediaProgressBar.progress / 10, accent); waveformView.setAccentColor(accent)
                     container.background = createPillBackground(isExpanded, Color.BLACK)
                 } else {
                     artView.visibility = View.GONE
@@ -1366,7 +1366,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             is NowBarCard.Charging -> {
                 artView.visibility = View.GONE
                 iconBadge.visibility = View.VISIBLE
-                iconBadge.setImageDrawable(NowBarIcons.bolt())
+                ensureDsGestures(); dynamicRimColor = 0xFF34C759.toInt(); applyIconProgressRing(card.level, 0xFF34C759.toInt()); ensureDsGestures(); dynamicRimColor = 0xFF34C759.toInt(); applyIconProgressRing(card.level, 0xFF34C759.toInt()); iconBadge.setImageDrawable(NowBarIcons.bolt())
                 waveformView.setPlaying(false)
                 waveformView.visibility = View.GONE
                 quickPlayBtn.visibility = View.GONE
@@ -1378,7 +1378,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     mediaTimeText.text = "${card.level}%"
                     mediaProgressRow.visibility = View.VISIBLE
                 } else {
-                    container.background = createChargingProgressBackground(card.level, radius)
+                    container.background = createPillBackground(false, Color.BLACK)
                     mediaProgressRow.visibility = View.GONE
                 }
                 val compactMetrics = listOf(card.wattText, card.timeLeftText).filter { it.isNotBlank() }.joinToString(" · ")
@@ -1424,13 +1424,13 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     artView.layoutParams = (artView.layoutParams as LinearLayout.LayoutParams).apply {
                         width = iconSize
                         height = iconSize
-                        marginEnd = dp(if (isSlimMini) 6 else 10)
+                        marginEnd = dp(if (isSlimMini) 24 else 10)
                     }
                     artView.setImageBitmap(bmp)
                     artView.visibility = View.VISIBLE
                     iconBadge.visibility = View.GONE
                     if (autoColor) {
-                        val accent = getCachedAccent(card.iconBytes, bmp)
+                        val accent = getCachedAccent(card.iconBytes, bmp); ensureDsGestures(); dynamicRimColor = accent; artView.foreground = null; ensureDsGestures(); dynamicRimColor = accent; artView.foreground = null
                         container.background = createPillBackground(isExpanded, Color.BLACK)
                     } else {
                         container.background = createPillBackground(isExpanded, Color.parseColor("#FF000000"))
@@ -1442,7 +1442,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                         artView.layoutParams = (artView.layoutParams as LinearLayout.LayoutParams).apply {
                             width = iconSize
                             height = iconSize
-                            marginEnd = dp(if (isSlimMini) 6 else 10)
+                            marginEnd = dp(if (isSlimMini) 24 else 10)
                         }
                         artView.setImageDrawable(realIcon)
                         artView.visibility = View.VISIBLE
@@ -1674,9 +1674,13 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         context.sendBroadcast(intent)
     }
 
+    private var dynamicRimColor: Int = 0
+    private fun applyIconProgressRing(pct: Int, ringColor: Int) { val v = pct.coerceIn(0, 100); artView.foreground = object : android.graphics.drawable.Drawable() { private val pt = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = dp(2).toFloat(); strokeCap = android.graphics.Paint.Cap.ROUND; color = ringColor }; override fun draw(c: android.graphics.Canvas) { val ins = dp(1).toFloat(); c.drawArc(android.graphics.RectF(bounds.left+ins, bounds.top+ins, bounds.right-ins, bounds.bottom-ins), -90f, 360f*(v/100f), false, pt) }; override fun setAlpha(a: Int) { pt.alpha = a }; override fun setColorFilter(cf: android.graphics.ColorFilter?) { pt.colorFilter = cf }; override fun getOpacity(): Int = android.graphics.PixelFormat.TRANSLUCENT } }
+    private var dsGesturesAttached = false
+    private fun ensureDsGestures() { if (dsGesturesAttached) return; dsGesturesAttached = true; val gd = android.view.GestureDetector(context, object : android.view.GestureDetector.SimpleOnGestureListener() { override fun onLongPress(e: android.view.MotionEvent) { performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); container.performClick() }; override fun onFling(e1: android.view.MotionEvent?, e2: android.view.MotionEvent, vx: Float, vy: Float): Boolean { val sx = e1?.x ?: return false; val sy = e1.y; val dx = e2.x - sx; val dy = e2.y - sy; if (kotlin.math.abs(dx) - dp(24) > 0 && kotlin.math.abs(dx) - kotlin.math.abs(dy) > 0 && cards.size - 1 > 0) { performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); closeReplyBox(); val fwd = 0 > dx; currentIndex = if (fwd) (currentIndex + 1) % cards.size else (currentIndex - 1 + cards.size) % cards.size; container.scaleX = 0.90f; container.scaleY = 0.85f; container.animate().scaleX(1f).scaleY(1f).setInterpolator(android.view.animation.OvershootInterpolator(1.15f)).setDuration(240L).start(); animateCardSwitch(fwd); return true } else if (0 > dy + dp(28) && kotlin.math.abs(dy) - kotlin.math.abs(dx) > 0) { performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK); collapse(); return true }; return false } }); container.setOnTouchListener { _, ev -> gd.onTouchEvent(ev); false } }
     private fun createPillBackground(expanded: Boolean, color: Int): GradientDrawable {
         val isMiniNow = miniMode && !expanded
-        val followLight = pillTheme == 3 && isSystemLightTheme() && !isMiniNow
+        val followLight = false
         val themedColor = when {
             isMiniNow && color == Color.parseColor("#FF000000") -> Color.BLACK
             followLight -> Color.parseColor("#F5F2F4F8")
@@ -1692,7 +1696,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             } else {
                 cornerRadius = baseRadius
             }
-            val effGlow = if (glowColor != 0) glowColor else if (glowBorderEnabled) Color.parseColor("#55FFFFFF") else 0
+            val effGlow = if (glowColor != 0) glowColor else if (dynamicRimColor != 0) ((dynamicRimColor and 0x00FFFFFF) or (0x99 shl 24)) else if (glowBorderEnabled) Color.parseColor("#55FFFFFF") else 0
             if (effGlow != 0) {
                 setStroke(dp(2), getEffectiveAccentColor(effGlow))
             } else if (!isMiniNow) {
