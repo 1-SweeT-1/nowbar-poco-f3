@@ -605,8 +605,8 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 container.animate()
                     .scaleX(1f)
                     .scaleY(1f)
-                    .setDuration(160L)
-                    .setInterpolator(SpringTokens.pop(SpringTokens.POP_SWIPE))
+                    .setDuration(110L)
+                    .setInterpolator(SpringTokens.EASE_OUT)
                     .start()
             }
             gestureDetector.onTouchEvent(event)
@@ -745,49 +745,49 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             render()
             return
         }
-        val scale = SpringTokens.durationScale(romAnimScale, animSpeedPct)
-        val pinchMs = ((if (quickAnim) 90L else 130L) * scale).toLong().coerceIn(55L, 220L)
-        val absorbMs = ((if (quickAnim) 130L else 190L) * scale).toLong().coerceIn(80L, 320L)
-        val openMs = ((if (quickAnim) 200L else SpringTokens.DROP_OPEN_MS) * scale).toLong().coerceIn(120L, 480L)
+        val scale = SpringTokens.durationScale(romAnimScale, animSpeedPct, isPowerSaveMode)
+        val exitFadeMs = (SpringTokens.CONTENT_EXIT_MS * scale).toLong().coerceIn(40L, 120L)
+        val closeMs = ((if (quickAnim) 160L else 220L) * scale).toLong().coerceIn(90L, 360L)
+        val openMs = ((if (quickAnim) 190L else 280L) * scale).toLong().coerceIn(110L, 420L)
         pillRow.pivotX = (pillRow.width / 2f).coerceAtLeast(dp(24).toFloat())
         pillRow.pivotY = if (miniMode) 0f else (pillRow.height / 2f).coerceAtLeast(dp(16).toFloat())
         if (!allowed) {
             animate().cancel()
+            container.animate().cancel()
             pillRow.animate().cancel()
-            // Stage 1: pinch horizontally with a slight vertical droplet stretch.
+            // Fade content first, then shrink UNIFORMLY (scaleX == scaleY) so the pill never looks boxy.
+            compactRow.animate().alpha(0f).setDuration(exitFadeMs).setInterpolator(SpringTokens.EASE_OUT).start()
+            expandedSection.animate().alpha(0f).setDuration(exitFadeMs).setInterpolator(SpringTokens.EASE_OUT).start()
             pillRow.animate()
-                .scaleX(0.42f)
-                .scaleY(1.16f)
-                .alpha(0.92f)
-                .setDuration(pinchMs)
+                .scaleX(0.28f)
+                .scaleY(0.28f)
+                .alpha(0f)
+                .setStartDelay((exitFadeMs * 0.6f).toLong())
+                .setDuration(closeMs)
                 .setInterpolator(SpringTokens.EASE_DROP)
                 .withEndAction {
-                    if (allowedVisible) return@withEndAction
-                    // Stage 2: absorb smoothly into the center camera/pill anchor.
-                    pillRow.animate()
-                        .scaleX(0.14f)
-                        .scaleY(0.62f)
-                        .alpha(0f)
-                        .setDuration(absorbMs)
-                        .setInterpolator(SpringTokens.EASE_ACCEL_OUT)
-                        .withEndAction {
-                            if (!allowedVisible) {
-                                pillRow.alpha = 1f
-                                pillRow.scaleX = 1f
-                                pillRow.scaleY = 1f
-                                alpha = 1f
-                                render()
-                            }
-                        }
-                        .start()
+                    if (!allowedVisible) {
+                        compactRow.alpha = 1f
+                        expandedSection.alpha = 1f
+                        pillRow.alpha = 1f
+                        pillRow.scaleX = 1f
+                        pillRow.scaleY = 1f
+                        alpha = 1f
+                        render()
+                    }
                 }
                 .start()
         } else {
             animate().cancel()
+            container.animate().cancel()
             pillRow.animate().cancel()
+            compactRow.animate().cancel()
+            expandedSection.animate().cancel()
+            compactRow.alpha = 1f
+            expandedSection.alpha = 1f
             pillRow.alpha = 0f
-            pillRow.scaleX = 0.22f
-            pillRow.scaleY = 0.72f
+            pillRow.scaleX = 0.40f
+            pillRow.scaleY = 0.40f
             alpha = 1f
             render()
             post {
@@ -798,7 +798,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     .scaleX(1f)
                     .scaleY(1f)
                     .setDuration(openMs)
-                    .setInterpolator(SpringTokens.overshoot(springBouncePct, base = 0.45f, range = 0.95f))
+                    .setInterpolator(SpringTokens.overshoot(springBouncePct, base = 0.35f, range = 0.65f))
                     .start()
             }
         }
@@ -1058,15 +1058,11 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         autoCollapseHandler.removeCallbacks(autoCollapseRunnable)
         closeReplyBox()
         if (isExpanded) {
+            container.animate().cancel()
             TransitionManager.beginDelayedTransition(this, buildMorphTransition(false))
             isExpanded = false
             onExpandedChanged?.invoke(false)
             render()
-            container.pivotX = (container.width / 2f).coerceAtLeast(dp(60).toFloat())
-            container.pivotY = 0f
-            container.scaleX = 1.04f
-            container.scaleY = 1.04f
-            container.animate().scaleX(1f).scaleY(1f).setDuration(240L).setInterpolator(SpringTokens.pop(SpringTokens.POP_SUBTLE)).start()
         }
     }
 
@@ -1100,35 +1096,29 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         if (!expanding) {
             closeReplyBox()
         }
+        container.animate().cancel()
         TransitionManager.beginDelayedTransition(this, buildMorphTransition(expanding))
         isExpanded = expanding
         onExpandedChanged?.invoke(expanding)
         scheduleAutoCollapseIfExpanded()
         render()
-        val sf = SpringTokens.speedFactor(animSpeedPct)
-        val pulseDur = ((if (quickAnim) 190L else 300L) * sf).toLong().coerceAtLeast(80L)
-        container.pivotX = (container.width / 2f).coerceAtLeast(1f)
-        container.pivotY = 0f
-        container.scaleX = if (expanding) 0.86f else 1.05f
-        container.scaleY = if (expanding) 0.84f else 1.04f
-        container.animate()
-            .scaleX(1f)
-            .scaleY(1f)
-            .setDuration(pulseDur)
-            .setInterpolator(SpringTokens.overshoot(springBouncePct, base = 0.50f, range = 1.35f))
-            .start()
         if (expanding) {
+            val scale = SpringTokens.durationScale(romAnimScale, animSpeedPct, isPowerSaveMode)
+            val infoDur = (180L * scale).toLong().coerceAtLeast(0L)
+            val ctrlDur = (210L * scale).toLong().coerceAtLeast(0L)
             if (expandedInfoText.visibility == View.VISIBLE) {
+                expandedInfoText.animate().cancel()
                 expandedInfoText.alpha = 0f
-                expandedInfoText.animate().alpha(1f).setStartDelay(45L).setDuration(180L).start()
+                expandedInfoText.animate().alpha(1f).setStartDelay((40L * scale).toLong()).setDuration(infoDur).setInterpolator(SpringTokens.EASE_OUT).start()
             }
+            controlsRow.animate().cancel()
             controlsRow.alpha = 0f
             controlsRow.translationY = dp(8).toFloat()
             controlsRow.animate()
                 .alpha(1f)
                 .translationY(0f)
-                .setStartDelay(85L)
-                .setDuration(210L)
+                .setStartDelay((75L * scale).toLong())
+                .setDuration(ctrlDur)
                 .setInterpolator(SpringTokens.EASE_OUT)
                 .start()
         }
@@ -1218,39 +1208,35 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     }
 
     private fun animateCardSwitch(forward: Boolean) {
-        TransitionManager.beginDelayedTransition(this, buildMorphTransition(isExpanded))
-        container.pivotX = (container.width / 2f).coerceAtLeast(dp(60).toFloat())
-        container.pivotY = 0f
-        val shift = dp(if (forward) -18 else 18).toFloat()
+        val scale = SpringTokens.durationScale(romAnimScale, animSpeedPct, isPowerSaveMode)
+        val outMs = (100L * scale).toLong().coerceAtLeast(0L)
+        val inMs = (190L * scale).toLong().coerceAtLeast(0L)
+        val shift = dp(if (forward) -14 else 14).toFloat()
         container.animate().cancel()
-        container.animate()
+        compactRow.animate().cancel()
+        compactRow.animate()
             .translationY(shift)
-            .scaleX(0.90f)
-            .scaleY(0.90f)
-            .alpha(0.25f)
-            .setDuration(115L)
+            .alpha(0f)
+            .setDuration(outMs)
             .setInterpolator(SpringTokens.EASE_OUT)
             .withEndAction {
                 render()
-                container.translationY = -shift
-                container.scaleX = 0.92f
-                container.scaleY = 0.92f
-                container.alpha = 0.25f
-                container.animate()
+                compactRow.translationY = -shift
+                compactRow.alpha = 0f
+                compactRow.animate()
                     .translationY(0f)
-                    .scaleX(1f)
-                    .scaleY(1f)
                     .alpha(1f)
-                    .setDuration(220L)
+                    .setDuration(inMs)
                     .setInterpolator(SpringTokens.EASE_OUT)
                     .start()
                 if (stackPeek.visibility == View.VISIBLE) {
-                    stackPeek.scaleX = 0.94f
-                    stackPeek.translationY = dp(4).toFloat()
+                    stackPeek.animate().cancel()
+                    stackPeek.scaleX = 0.95f
+                    stackPeek.translationY = dp(3).toFloat()
                     stackPeek.animate()
                         .scaleX(1f)
                         .translationY(0f)
-                        .setDuration(220L)
+                        .setDuration(inMs)
                         .setInterpolator(SpringTokens.EASE_OUT)
                         .start()
                 }
@@ -1259,22 +1245,27 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     }
 
     private fun playChargingPop() {
-        container.scaleX = 0.86f
-        container.scaleY = 0.86f
-        container.alpha = 0.7f
+        val scale = SpringTokens.durationScale(romAnimScale, animSpeedPct, isPowerSaveMode)
+        val popMs = (280L * scale).toLong().coerceAtLeast(0L)
+        val badgeMs = (340L * scale).toLong().coerceAtLeast(0L)
+        container.animate().cancel()
+        iconBadge.animate().cancel()
+        container.scaleX = 0.90f
+        container.scaleY = 0.90f
+        container.alpha = 0.8f
         container.animate()
             .scaleX(1f)
             .scaleY(1f)
             .alpha(1f)
-            .setDuration(340L)
+            .setDuration(popMs)
             .setInterpolator(SpringTokens.pop(SpringTokens.POP_CARD))
             .start()
-        iconBadge.scaleX = 1.25f
-        iconBadge.scaleY = 1.25f
+        iconBadge.scaleX = 1.22f
+        iconBadge.scaleY = 1.22f
         iconBadge.animate()
             .scaleX(1f)
             .scaleY(1f)
-            .setDuration(420L)
+            .setDuration(badgeMs)
             .setInterpolator(SpringTokens.pop(SpringTokens.POP_BADGE))
             .start()
     }
