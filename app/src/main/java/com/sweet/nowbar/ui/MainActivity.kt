@@ -558,7 +558,6 @@ class MainActivity : AppCompatActivity() {
 tabAppearance.addView(edgeGlowSwitch)
         tabAppearance.addView(makeSection("المظهر والأنيميشن"))
         tabAppearance.addView(themeBtn)
-        }
         tabAppearance.addView(syncRomPrivacySwitch)
         tabAppearance.addView(quickAnimSwitch)
         tabAppearance.addView(glowBorderSwitch)
