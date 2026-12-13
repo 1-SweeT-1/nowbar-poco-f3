@@ -35,8 +35,10 @@ class MorphIslandView(context: Context) : View(context) {
     private var activeAnim: ValueAnimator? = null
     private var showIdleDot = false
     private var isAnimating = false
+    private var anchorX = -1f
+    private var anchorY = -1f
 
-    // Animated geometry in px relative to view center-top camera anchor.
+    // Animated geometry in px relative to anchor (defaults to view center-top).
     private var curW = dp(26f)
     private var curH = dp(26f)
     private var curR = dp(13f)
@@ -49,11 +51,18 @@ class MorphIslandView(context: Context) : View(context) {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
     }
 
+    fun setAnchor(cx: Float, cy: Float) {
+        anchorX = cx
+        anchorY = cy
+        if (isAnimating || showIdleDot) invalidate()
+    }
+
     fun setIdleDotVisible(visible: Boolean) {
         if (showIdleDot == visible && !isAnimating) return
         showIdleDot = visible
         if (!isAnimating) {
             curCamR = if (visible) dp(13f) else 0f
+            visibility = if (visible) VISIBLE else GONE
         }
         invalidate()
     }
@@ -121,6 +130,7 @@ class MorphIslandView(context: Context) : View(context) {
                         curBeadOffsetY = 0f
                         curBeadR = 0f
                         curCamR = if (showIdleDot) baseCamR else 0f
+                        if (!showIdleDot) visibility = GONE
                         invalidate()
                         if (!cancelled) onEnd?.invoke()
                     }
@@ -186,8 +196,8 @@ class MorphIslandView(context: Context) : View(context) {
 
     override fun onDraw(canvas: Canvas) {
         try {
-            val cx = width / 2f
-            val cy = (dp(16f)).coerceAtMost(height / 2f)
+            val cx = if (anchorX >= 0f) anchorX else width / 2f
+            val cy = if (anchorY >= 0f) anchorY else (height / 2f).coerceAtLeast(dp(16f))
             if (isAnimating) {
                 val halfW = curW / 2f
                 val halfH = curH / 2f

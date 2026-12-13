@@ -753,8 +753,11 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         val exitFadeMs = (SpringTokens.CONTENT_EXIT_MS * scale).toLong().coerceIn(40L, 140L)
         val closeMs = ((if (quickAnim) 240L else SpringTokens.DROP_CLOSE_MS) * scale).toLong().coerceIn(140L, 560L)
         val openMs = ((if (quickAnim) 210L else SpringTokens.DROP_OPEN_MS) * scale).toLong().coerceIn(130L, 500L)
-        pivotX = (width / 2f).coerceAtLeast(dp(24).toFloat())
-        pivotY = 0f
+        val anchorX = (pillRow.x + container.left + container.width / 2f).takeIf { container.width > 0 } ?: (width / 2f)
+        val anchorY = (pillRow.y + container.top + container.height / 2f).takeIf { container.height > 0 } ?: (height / 2f)
+        morphIslandView.setAnchor(anchorX, anchorY)
+        pivotX = anchorX
+        pivotY = anchorY
         if (!allowed) {
             animate().cancel()
             pillRow.animate().cancel()
@@ -791,6 +794,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 val targetW = container.width.toFloat().coerceAtLeast(dp(26).toFloat())
                 val targetH = container.height.toFloat().coerceAtLeast(dp(26).toFloat())
                 val targetR = if (isExpanded) dp(32).toFloat() else (targetH / 2f)
+                val openAx = (pillRow.x + container.left + container.width / 2f).takeIf { container.width > 0 } ?: (width / 2f)
+                val openAy = (pillRow.y + container.top + container.height / 2f).takeIf { container.height > 0 } ?: (height / 2f)
+                morphIslandView.setAnchor(openAx, openAy)
                 morphIslandView.playWaterDropOpen(targetW, targetH, targetR, openMs)
                 pillRow.animate()
                     .alpha(1f)
