@@ -1163,7 +1163,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             compactTitle.maxWidth = dp(168)
             compactSub.maxWidth = dp(168)
         }
-        val followLight = pillTheme == 3 && isSystemLightTheme() && !isSlimMini
+        val followLight = false
         compactTitle.setTextColor(if (followLight) Color.parseColor("#14161D") else Color.WHITE)
         compactSub.setTextColor(if (followLight) Color.parseColor("#B314161D") else Color.parseColor("#B3FFFFFF"))
         expandedInfoText.setTextColor(if (followLight) Color.parseColor("#E614161D") else Color.parseColor("#E6FFFFFF"))
@@ -1316,7 +1316,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     iconBadge.visibility = View.GONE
                     val accent = getCachedAccent(card.artBytes, bmp)
                     waveformView.setAccentColor(accent)
-                    container.background = createMediaGradientBackground(isExpanded, accent)
+                    container.background = createPillBackground(isExpanded, Color.BLACK)
                 } else {
                     artView.visibility = View.GONE
                     iconBadge.visibility = View.VISIBLE
@@ -1431,7 +1431,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     iconBadge.visibility = View.GONE
                     if (autoColor) {
                         val accent = getCachedAccent(card.iconBytes, bmp)
-                        container.background = createMediaGradientBackground(isExpanded, accent)
+                        container.background = createPillBackground(isExpanded, Color.BLACK)
                     } else {
                         container.background = createPillBackground(isExpanded, Color.parseColor("#FF000000"))
                     }
@@ -1680,8 +1680,8 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         val themedColor = when {
             isMiniNow && color == Color.parseColor("#FF000000") -> Color.BLACK
             followLight -> Color.parseColor("#F5F2F4F8")
-            pillTheme == 1 -> (color and 0x00FFFFFF) or (0xBF shl 24)
-            pillTheme == 2 -> if (color == Color.parseColor("#FF000000")) Color.parseColor("#FF162136") else color
+            pillTheme == 1 -> Color.BLACK
+            pillTheme == 2 -> if (color == Color.parseColor("#FF000000")) Color.parseColor("#FF000000") else color
             else -> color
         }
         val baseRadius = dp(if (expanded) 26 else 32).toFloat() * (edgeRoundingPct / 100f)
