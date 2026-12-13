@@ -136,12 +136,15 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     }
 
     private fun cardPeekBaseColor(card: NowBarCard?): Int = when (card) {
-        is NowBarCard.Call -> Color.parseColor("#B0102A42")
-        is NowBarCard.Media -> Color.parseColor("#B0122A22")
+        is NowBarCard.Call -> Color.parseColor("#B012261A")
+        is NowBarCard.Media -> Color.parseColor("#B0221638")
         is NowBarCard.Timer -> Color.parseColor("#B02B1F12")
         is NowBarCard.Charging -> Color.parseColor("#B00F2B1D")
         else -> Color.parseColor("#A81C1E26")
     }
+
+    private fun currentCornerRadiusPx(expanded: Boolean): Float =
+        dp(if (expanded) 26 else 27).toFloat() * (edgeRoundingPct / 100f)
 
     // Visible 2-layer stacked card deck underneath front card (One UI 7 Now Bar depth)
     private val stackPeek2 = View(context).apply {
@@ -194,6 +197,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         setOnClickListener {
             if (cards.size > 1) {
                 onUserInteraction?.invoke()
+                scheduleAutoCollapseIfExpanded()
                 doHaptic(HapticFeedbackConstants.CLOCK_TICK)
                 animateSatelliteSwap(this, (currentIndex + 1) % cards.size)
             }
@@ -213,6 +217,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         setOnClickListener {
             if (cards.size > 2) {
                 onUserInteraction?.invoke()
+                scheduleAutoCollapseIfExpanded()
                 doHaptic(HapticFeedbackConstants.CLOCK_TICK)
                 val targetIdx = if (cards.size == 3) (currentIndex + 2) % cards.size else (currentIndex + 1) % cards.size
                 animateSatelliteSwap(this, targetIdx)
@@ -229,7 +234,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         elevation = dp(12).toFloat()
         outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
-                val r = dp(if (isExpanded) 24 else 30).toFloat()
+                val r = currentCornerRadiusPx(isExpanded)
                 outline.setRoundRect(0, 0, view.width, view.height, r)
             }
         }
@@ -636,6 +641,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     .start()
             } else if (event.actionMasked == MotionEvent.ACTION_MOVE) {
                 onUserInteraction?.invoke()
+                scheduleAutoCollapseIfExpanded()
             } else if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
                 container.animate()
                     .scaleX(1f)
@@ -1258,8 +1264,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         compactRow.animate().cancel()
         container.animate().cancel()
 
+        val pullDist = if (dot === splitPill2) -dp(74).toFloat() else -dp(36).toFloat()
         dot.animate()
-            .translationX(-dp(36).toFloat())
+            .translationX(pullDist)
             .scaleX(0.75f)
             .scaleY(0.75f)
             .alpha(0f)
@@ -1399,7 +1406,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             return
         }
         compactRow.visibility = View.VISIBLE
-        container.minimumHeight = 0
+        container.minimumHeight = if (!isExpanded && !miniMode && !isAodMode) dp(54) else 0
         val wasGone = visibility != View.VISIBLE
         visibility = View.VISIBLE
         if (wasGone) {
@@ -1430,12 +1437,17 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             container.setPadding(dp(12), dp(5), dp(12), dp(5))
             // Use DIP-based text size inside miniMode so large ROM fontScale never collides with status bar icons
             compactTitle.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 12.5f)
+            compactTitle.typeface = android.graphics.Typeface.DEFAULT_BOLD
+            compactTitle.fontFeatureSettings = "tnum"
             compactTitle.maxWidth = dp(miniMaxTextDp)
         } else {
-            container.setPadding(dp(15), dp(if (isExpanded) 22 else 7), dp(15), dp(if (isExpanded) 10 else 7))
-            compactTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13.5f)
-            compactTitle.maxWidth = dp(168)
-            compactSub.maxWidth = dp(168)
+            container.setPadding(dp(15), dp(if (isExpanded) 22 else 8), dp(15), dp(if (isExpanded) 10 else 8))
+            compactTitle.setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+            compactTitle.typeface = android.graphics.Typeface.DEFAULT_BOLD
+            compactTitle.fontFeatureSettings = "tnum"
+            compactSub.fontFeatureSettings = "tnum"
+            compactTitle.maxWidth = dp(176)
+            compactSub.maxWidth = dp(176)
         }
         val followLight = false
         compactTitle.setTextColor(if (followLight) Color.parseColor("#14161D") else Color.WHITE)
@@ -2022,24 +2034,49 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
     }
 
-    private fun createPillBackground(expanded: Boolean, color: Int): GradientDrawable {
+    private fun createPillBackground(expanded: Boolean, color: Int): android.graphics.drawable.Drawable {
         val isMiniNow = miniMode && !expanded
-        val followLight = pillTheme == 3 && isSystemLightTheme() && !isMiniNow
-        val themedColor = Color.BLACK
-        val baseRadius = dp(if (expanded) 32 else 32).toFloat() * (edgeRoundingPct / 100f)
-        return GradientDrawable().apply {
-            setColor(themedColor)
-            if (showAsNotch && miniMode && !expanded) {
+        val baseRadius = currentCornerRadiusPx(expanded)
+        if (isMiniNow) {
+            return GradientDrawable().apply {
+                setColor(Color.BLACK)
                 cornerRadius = baseRadius
-            } else {
-                cornerRadius = baseRadius
-            }
-            if (glowColor != 0) {
-                setStroke(dp(2), getEffectiveAccentColor(glowColor))
-            } else if (!isMiniNow) {
-                setStroke(dp(1), Color.parseColor(if (followLight) "#22000000" else "#18FFFFFF"))
+                if (glowColor != 0) {
+                    setStroke(dp(2), getEffectiveAccentColor(glowColor))
+                } else {
+                    setStroke(dp(1), Color.parseColor("#1AFFFFFF"))
+                }
             }
         }
+        // One UI 7 Lock Screen Glass Deck: translucent tinted gradient + 1dp crisp top specular highlight.
+        val tint = if (color == 0 || color == Color.BLACK) Color.parseColor("#D9181A24") else color
+        val topTint = Color.argb(
+            218,
+            (Color.red(tint) + 28).coerceAtMost(255),
+            (Color.green(tint) + 28).coerceAtMost(255),
+            (Color.blue(tint) + 32).coerceAtMost(255)
+        )
+        val bottomTint = Color.argb(
+            228,
+            (Color.red(tint) * 0.72f).toInt(),
+            (Color.green(tint) * 0.72f).toInt(),
+            (Color.blue(tint) * 0.72f).toInt()
+        )
+        val base = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(topTint, bottomTint)).apply {
+            cornerRadius = baseRadius
+            if (glowColor != 0) {
+                setStroke(dp(2), getEffectiveAccentColor(glowColor))
+            } else {
+                setStroke(dp(1), Color.parseColor("#38FFFFFF"))
+            }
+        }
+        val specular = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#36FFFFFF"), Color.parseColor("#0AFFFFFF"), Color.TRANSPARENT)
+        ).apply {
+            cornerRadius = baseRadius
+        }
+        return android.graphics.drawable.LayerDrawable(arrayOf(base, specular))
     }
 
     private fun formatRelativeTime(postedAtMs: Long): String {
@@ -2052,14 +2089,23 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
     }
 
-    private fun createMediaGradientBackground(expanded: Boolean, accentColor: Int): GradientDrawable {
-        return GradientDrawable(
+    private fun createMediaGradientBackground(expanded: Boolean, accentColor: Int): android.graphics.drawable.Drawable {
+        val baseRadius = currentCornerRadiusPx(expanded)
+        val top = Color.argb(220, Color.red(accentColor), Color.green(accentColor), Color.blue(accentColor))
+        val base = GradientDrawable(
             GradientDrawable.Orientation.TL_BR,
-            intArrayOf(accentColor, Color.parseColor("#FF14161D"))
+            intArrayOf(top, Color.parseColor("#D814161D"))
         ).apply {
-            cornerRadius = dp(if (expanded) 26 else 32).toFloat()
+            cornerRadius = baseRadius
             setStroke(dp(1), Color.parseColor("#44FFFFFF"))
         }
+        val specular = GradientDrawable(
+            GradientDrawable.Orientation.TOP_BOTTOM,
+            intArrayOf(Color.parseColor("#30FFFFFF"), Color.TRANSPARENT)
+        ).apply {
+            cornerRadius = baseRadius
+        }
+        return android.graphics.drawable.LayerDrawable(arrayOf(base, specular))
     }
 
     private fun extractDarkAccentColor(bitmap: Bitmap): Int {

@@ -1357,7 +1357,7 @@ class MainActivity : AppCompatActivity() {
             putExtra(NowBarActions.EXTRA_SYS_RINGER_EVENTS, prefs.getBoolean("sys_ringer_events", true))
             putExtra(NowBarActions.EXTRA_SYS_BAT_EVENTS, prefs.getBoolean("sys_bat_events", true))
             putExtra(NowBarActions.EXTRA_COLLAPSE_DELAY_SEC, prefs.getInt("collapse_delay_sec", 4))
-            putExtra(NowBarActions.EXTRA_EVENT_HIDE_SEC, prefs.getInt("event_hide_sec", 4))
+            putExtra(NowBarActions.EXTRA_EVENT_HIDE_SEC, prefs.getInt("event_hide_sec", 5))
             putExtra(NowBarActions.EXTRA_FACEID_HIDE_DS, prefs.getInt("faceid_hide_ds", 12))
             putExtra(NowBarActions.EXTRA_HIDE_FACE_TEXT, prefs.getBoolean("hide_face_text", false))
             putExtra(NowBarActions.EXTRA_FACEID_HAPTICS, prefs.getBoolean("faceid_haptics", true))

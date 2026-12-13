@@ -926,6 +926,14 @@ private var hideInDnd = false
                             }
                         }
                     }
+                    if (!isKeyguardShowing && (showOnHome || statusBarPill) && !isCardExpanded) {
+                        runCatching {
+                            val keepMs = maxOf(eventHideSec, 8) * 1000L
+                            smartPeekUntilMs = maxOf(smartPeekUntilMs, SystemClock.elapsedRealtime() + keepMs)
+                            mainHandler.removeCallbacks(smartPeekClearRunnable)
+                            mainHandler.postDelayed(smartPeekClearRunnable, keepMs + 100L)
+                        }
+                    }
                 }
                 onExpandedChanged = { expanded ->
                     isCardExpanded = expanded
@@ -939,13 +947,14 @@ private var hideInDnd = false
                         runCatching { wm.updateViewLayout(this, lp) }
                     }
                     applyWindowPosition()
-                    if (!isKeyguardShowing && showOnHome) {
+                    if (!isKeyguardShowing && (showOnHome || statusBarPill)) {
                         if (expanded) {
                             mainHandler.removeCallbacks(smartPeekClearRunnable)
                         } else {
-                            smartPeekUntilMs = SystemClock.elapsedRealtime() + 2500L
+                            val keepMs = maxOf(eventHideSec, 5) * 1000L
+                            smartPeekUntilMs = SystemClock.elapsedRealtime() + keepMs
                             mainHandler.removeCallbacks(smartPeekClearRunnable)
-                            mainHandler.postDelayed(smartPeekClearRunnable, 2600L)
+                            mainHandler.postDelayed(smartPeekClearRunnable, keepMs + 100L)
                         }
                     }
                 }
@@ -1939,7 +1948,6 @@ private var hideInDnd = false
         view.setAllowedVisible(shouldShow)
         if (!shouldShow) {
             view.closeReplyBox()
-            view.collapse()
         }
     }
 
