@@ -145,6 +145,7 @@ private var hideInDnd = false
     private var lastChargingAodSig = ""
     private var lastIsAodScreen = false
     private var lastAodDbg = ""
+    private var lastAodChargeUpdateMs = 0L
     private var moduleEnabled: Boolean
         get() = sModuleEnabled
         set(value) { sModuleEnabled = value }
@@ -1173,8 +1174,10 @@ private var hideInDnd = false
                         val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
                         val isFast = plugged == BatteryManager.BATTERY_PLUGGED_AC
                         val aodSig = "$pct|$isFast"
-                        if (!justPlugged && lastIsAodScreen && aodSig == lastChargingAodSig) return
+                        val nowMs = SystemClock.elapsedRealtime()
+                        if (!justPlugged && lastIsAodScreen && aodSig == lastChargingAodSig && nowMs - lastAodChargeUpdateMs < 30_000L) return
                         lastChargingAodSig = aodSig
+                        lastAodChargeUpdateMs = nowMs
 
                         val bm = ctx.getSystemService(Context.BATTERY_SERVICE) as BatteryManager
                         val currentUa = abs(bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CURRENT_NOW))
