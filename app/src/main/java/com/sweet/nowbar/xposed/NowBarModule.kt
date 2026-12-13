@@ -241,101 +241,87 @@ private var hideInDnd = false
 
     private fun hookKeyguardState(classLoader: ClassLoader) {
         try {
-            val sbsc = XposedHelpers.findClassIfExists(
-                "com.android.systemui.statusbar.StatusBarStateControllerImpl",
-                classLoader
-            )
-            if (sbsc != null) {
-                runCatching {
-                    XposedHelpers.findAndHookMethod(sbsc, "setDozing", Boolean::class.javaPrimitiveType, object : XC_MethodHook() {
+            val sbscName = "com.android.systemui.statusbar.StatusBarStateControllerImpl"
+            if (XposedHelpers.findClassIfExists(sbscName, classLoader) != null) {
+                SafeHook.hookMethod(classLoader, sbscName, "setDozing", Boolean::class.javaPrimitiveType, object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val dozing = param.args[0] as? Boolean ?: false
+                        if (isDozing != dozing) {
+                            isDozing = dozing
+                            mainHandler.post { updateVisibility() }
+                        }
+                    }
+                })
+                SafeHook.hookMethod(classLoader, sbscName, "setState", Int::class.javaPrimitiveType, object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val st = param.args[0] as? Int ?: 0
+                        if (statusBarState != st) {
+                            statusBarState = st
+                            mainHandler.post { updateVisibility() }
+                        }
+                    }
+                })
+                SafeHook.hookMethod(
+                    classLoader,
+                    sbscName,
+                    "setDozeAmountInternal",
+                    Float::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                    object : XC_MethodHook() {
                         override fun afterHookedMethod(param: MethodHookParam) {
-                            val dozing = param.args[0] as? Boolean ?: false
-                            if (isDozing != dozing) {
-                                isDozing = dozing
+                            val amt = param.args[0] as? Float ?: 0f
+                            val wasHigh = dozeAmount > 0.15f
+                            dozeAmount = amt
+                            if (wasHigh != (amt > 0.15f)) {
                                 mainHandler.post { updateVisibility() }
                             }
                         }
-                    })
-                }
-                runCatching {
-                    XposedHelpers.findAndHookMethod(sbsc, "setState", Int::class.javaPrimitiveType, object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            val st = param.args[0] as? Int ?: 0
-                            if (statusBarState != st) {
-                                statusBarState = st
-                                mainHandler.post { updateVisibility() }
-                            }
-                        }
-                    })
-                }
-                runCatching {
-                    XposedHelpers.findAndHookMethod(
-                        sbsc,
-                        "setDozeAmountInternal",
-                        Float::class.javaPrimitiveType,
-                        Boolean::class.javaPrimitiveType,
-                        object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                val amt = param.args[0] as? Float ?: 0f
-                                val wasHigh = dozeAmount > 0.15f
-                                dozeAmount = amt
-                                if (wasHigh != (amt > 0.15f)) {
-                                    mainHandler.post { updateVisibility() }
-                                }
-                            }
-                        }
-                    )
-                }
-                XposedBridge.log("NowBar: Hooked StatusBarStateControllerImpl for AOD/LockScreen accuracy")
+                    }
+                )
+                XposedBridge.log("NowBar: StatusBarStateControllerImpl hooks requested via SafeHook (AOD/LockScreen accuracy)")
             }
 
-            val ksc = XposedHelpers.findClassIfExists(
-                "com.android.systemui.statusbar.policy.KeyguardStateControllerImpl",
-                classLoader
-            )
-            if (ksc != null) {
-                runCatching {
-                    XposedHelpers.findAndHookMethod(
-                        ksc,
-                        "notifyKeyguardState",
-                        Boolean::class.javaPrimitiveType,
-                        Boolean::class.javaPrimitiveType,
-                        object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                keyguardStateControllerRef = param.thisObject
-                                val showing = param.args[0] as? Boolean ?: false
-                                val occluded = param.args[1] as? Boolean ?: false
-                                if (isKeyguardShowing != showing || isKeyguardOccluded != occluded) {
-                                    isKeyguardShowing = showing
-                                    isKeyguardOccluded = occluded
-                                    mainHandler.post { updateVisibility() }
+            val kscName = "com.android.systemui.statusbar.policy.KeyguardStateControllerImpl"
+            if (XposedHelpers.findClassIfExists(kscName, classLoader) != null) {
+                SafeHook.hookMethod(
+                    classLoader,
+                    kscName,
+                    "notifyKeyguardState",
+                    Boolean::class.javaPrimitiveType,
+                    Boolean::class.javaPrimitiveType,
+                    object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            keyguardStateControllerRef = param.thisObject
+                            val showing = param.args[0] as? Boolean ?: false
+                            val occluded = param.args[1] as? Boolean ?: false
+                            if (isKeyguardShowing != showing || isKeyguardOccluded != occluded) {
+                                isKeyguardShowing = showing
+                                isKeyguardOccluded = occluded
+                                mainHandler.post { updateVisibility() }
+                            }
+                        }
+                    }
+                )
+                for (m in listOf("notifyKeyguardChanged", "setCanDismissLockScreen")) {
+                    SafeHook.hookAllMethods(classLoader, kscName, m, object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            keyguardStateControllerRef = param.thisObject
+                            val canDismiss = runCatching {
+                                XposedHelpers.callMethod(param.thisObject, "canDismissLockScreen") as? Boolean
+                            }.getOrNull() ?: false
+                            if (canSkipBouncer != canDismiss) {
+                                canSkipBouncer = canDismiss
+                                mainHandler.post {
+                                    if (canDismiss && isKeyguardShowing) {
+                                        onFaceUnlockResult(success = true)
+                                    }
+                                    updateVisibility()
                                 }
                             }
                         }
-                    )
+                    })
                 }
-                for (m in listOf("notifyKeyguardChanged", "setCanDismissLockScreen")) {
-                    runCatching {
-                        XposedBridge.hookAllMethods(ksc, m, object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                keyguardStateControllerRef = param.thisObject
-                                val canDismiss = runCatching {
-                                    XposedHelpers.callMethod(param.thisObject, "canDismissLockScreen") as? Boolean
-                                }.getOrNull() ?: false
-                                if (canSkipBouncer != canDismiss) {
-                                    canSkipBouncer = canDismiss
-                                    mainHandler.post {
-                                        if (canDismiss && isKeyguardShowing) {
-                                            onFaceUnlockResult(success = true)
-                                        }
-                                        updateVisibility()
-                                    }
-                                }
-                            }
-                        })
-                    }
-                }
-                XposedBridge.log("NowBar: Hooked KeyguardStateControllerImpl for occlusion + unlock")
+                XposedBridge.log("NowBar: KeyguardStateControllerImpl hooks requested via SafeHook (occlusion + unlock)")
             }
 
             val bouncerClass = XposedHelpers.findClassIfExists(
