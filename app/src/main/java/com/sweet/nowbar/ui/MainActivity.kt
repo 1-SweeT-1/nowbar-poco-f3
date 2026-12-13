@@ -32,6 +32,7 @@ class MainActivity : AppCompatActivity() {
 
     private val prefs by lazy { getSharedPreferences("nowbar_prefs", Context.MODE_PRIVATE) }
     private lateinit var notifStatusView: TextView
+    private var grantNotifBtnRef: android.view.View? = null
     private lateinit var diagStatusView: TextView
     private var lastDiagnosticsReport: String = ""
     private var diagReplyReceived = false
@@ -217,6 +218,8 @@ class MainActivity : AppCompatActivity() {
                 startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             }
         }
+
+        grantNotifBtnRef = grantNotifBtn
 
         val appPickerBtn = MaterialButton(this).apply {
             text = "اختيار التطبيقات (تظهر في NowBar)"
@@ -599,33 +602,36 @@ class MainActivity : AppCompatActivity() {
         tabGeneral.addView(makeSection("شاشة القفل والتطبيقات"))
         tabGeneral.addView(enableSwitch)
         tabGeneral.addView(homeSwitch)
+        tabGeneral.addView(notifStatusView)
+        tabGeneral.addView(makeRow(grantNotifBtn, appPickerBtn))
+        tabGeneral.addView(makeSection("الإشعارات والخصوصية"))
         tabGeneral.addView(hideDupSwitch)
         tabGeneral.addView(hideLockContentSwitch)
         tabGeneral.addView(smartPrivacySwitch)
+        tabGeneral.addView(syncRomPrivacySwitch)
         tabGeneral.addView(autoDismissReplySwitch)
-        val invertTapSwitch = makeSwitch("عكس اللمسة (ضغطة لفتح التطبيق / مطوّلة للتوسيع)", "invert_tap_actions", false)
-        val collapseOutsideSwitch = makeSwitch("إغلاق الكبسولة عند اللمس خارجها", "collapse_on_outside", true)
-        tabGeneral.addView(invertTapSwitch)
-        tabGeneral.addView(collapseOutsideSwitch)
-        val pillHapticsSwitch = makeSwitch("اهتزاز الكبسولة عند اللمس والسحب (Haptics)", "pill_haptics", true)
-        tabGeneral.addView(pillHapticsSwitch)
-        tabGeneral.addView(lockIconModeBtn)
-        tabGeneral.addView(hideNativeLockSwitch)
-        tabGeneral.addView(hideFaceTextSwitch)
-        tabGeneral.addView(faceIdShowLabelSwitch)
-        tabGeneral.addView(faceIdHapticsSwitch)
-        tabGeneral.addView(aodPeekSwitch)
-        tabGeneral.addView(notifStatusView)
-        tabGeneral.addView(makeRow(grantNotifBtn, appPickerBtn))
-        tabGeneral.addView(makeRow(testBtn, clearTestBtn))
-        tabGeneral.addView(clearAllNowBtn)
-
-        tabPosition.addView(makeSection("كبسولة شريط الحالة والأبعاد"))
+        tabGeneral.addView(ignoreNonRemSwitch)
+        tabGeneral.addView(autoExpandSwitch)
+        tabGeneral.addView(makeSection("متى تظهر الكبسولة"))
         val alwaysShowPillSwitch = makeSwitch("إبقاء الكبسولة ظاهرة دائماً (Show Always)", "always_show_pill", false)
         val hideInLandscapeSwitch = makeSwitch("إخفاء في الوضع الأفقي (Hide in Landscape)", "hide_in_landscape", true)
-        tabPosition.addView(statusBarPillSwitch)
-        tabPosition.addView(alwaysShowPillSwitch)
-        tabPosition.addView(hideInLandscapeSwitch)
+        val hideOnShadeSwitch = makeSwitch("إخفاء الكبسولة عند سحب ستارة الإشعارات (Notification panel)", "hide_on_shade", true)
+        tabGeneral.addView(statusBarPillSwitch)
+        tabGeneral.addView(alwaysShowPillSwitch)
+        tabGeneral.addView(hideInLandscapeSwitch)
+        tabGeneral.addView(hideInFgSwitch)
+        tabGeneral.addView(ignoreDndSwitch)
+        tabGeneral.addView(hideOnShadeSwitch)
+        tabGeneral.addView(aodPeekSwitch)
+        tabGeneral.addView(makeSection("اللمس والاهتزاز"))
+        val invertTapSwitch = makeSwitch("عكس اللمسة (ضغطة لفتح التطبيق / مطوّلة للتوسيع)", "invert_tap_actions", false)
+        val collapseOutsideSwitch = makeSwitch("إغلاق الكبسولة عند اللمس خارجها", "collapse_on_outside", true)
+        val pillHapticsSwitch = makeSwitch("اهتزاز الكبسولة عند اللمس والسحب (Haptics)", "pill_haptics", true)
+        tabGeneral.addView(invertTapSwitch)
+        tabGeneral.addView(collapseOutsideSwitch)
+        tabGeneral.addView(pillHapticsSwitch)
+
+        tabPosition.addView(makeSection("كبسولة شريط الحالة والأبعاد"))
         tabPosition.addView(miniSizeBtn)
         val setOffsetX = makeIntSlider(tabPosition, "الموضع الأفقي (X)", "home_offset_x", -60, 60, 0, "dp")
         val setOffsetY = makeIntSlider(tabPosition, "الموضع الرأسي (Y)", "home_offset_y", -15, 40, 0, "dp")
@@ -726,6 +732,11 @@ class MainActivity : AppCompatActivity() {
         }
         tabPosition.addView(resetCamPosBtn)
         tabPosition.addView(makeSection("كبسولة Face ID حول الكاميرا"))
+        tabPosition.addView(lockIconModeBtn)
+        tabPosition.addView(hideNativeLockSwitch)
+        tabPosition.addView(hideFaceTextSwitch)
+        tabPosition.addView(faceIdShowLabelSwitch)
+        tabPosition.addView(faceIdHapticsSwitch)
         makeIntSlider(tabPosition, "حجم أيقونة Face ID", "faceid_size_dp", 18, 36, 24, "dp")
         makeIntSlider(tabPosition, "إزاحة رأسية لـ Face ID", "faceid_offset_y", 0, 80, 38, "dp")
         makeIntSlider(tabPosition, "اختفاء Face ID بعد الفتح", "faceid_hide_ds", 5, 30, 12, "") { v ->
@@ -736,19 +747,11 @@ class MainActivity : AppCompatActivity() {
         val splitPillSwitch = makeSwitch("الكبسولة المزدوجة لإشعارين معاً (Split Pill)", "split_pill_enabled", true)
         tabAppearance.addView(splitPillSwitch)
         tabAppearance.addView(themeBtn)
-        tabAppearance.addView(syncRomPrivacySwitch)
         tabAppearance.addView(quickAnimSwitch)
         tabAppearance.addView(glowBorderSwitch)
         makeIntSlider(tabAppearance, "ارتداد النابض (dynamicSpot Spring)", "spring_bounce", 0, 100, 55, "%")
         makeIntSlider(tabAppearance, "سرعة الأنيميشن (Animation Speed)", "anim_speed_pct", 50, 150, 100, "%")
         makeIntSlider(tabAppearance, "أقصى عدد سطور للنص", "max_text_lines", 2, 8, 3, " سطور")
-        tabAppearance.addView(makeSection("الذكاء وقواعد التجاهل"))
-        tabAppearance.addView(autoExpandSwitch)
-        tabAppearance.addView(hideInFgSwitch)
-        tabAppearance.addView(ignoreDndSwitch)
-        tabAppearance.addView(ignoreNonRemSwitch)
-        val hideOnShadeSwitch = makeSwitch("إخفاء الكبسولة عند سحب ستارة الإشعارات (Notification panel)", "hide_on_shade", true)
-        tabAppearance.addView(hideOnShadeSwitch)
         tabAppearance.addView(makeSection("تخصيص زمن الاختفاء"))
         makeIntSlider(tabAppearance, "إخفاء الكبسولة الموسّعة تلقائياً", "collapse_delay_sec", 0, 30, 5, "") { v ->
             if (v == 0) "أبداً" else "${v}ث"
@@ -779,6 +782,8 @@ class MainActivity : AppCompatActivity() {
 
         tabDiag.addView(makeSection("التشخيص والتحكم بالنظام"))
         tabDiag.addView(makeRow(diagBtn, copyDiagBtn))
+        tabDiag.addView(makeRow(testBtn, clearTestBtn))
+        tabDiag.addView(clearAllNowBtn)
         tabDiag.addView(testFaceIdBtn)
         val faceIdTestRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
@@ -1067,6 +1072,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             "حالة صلاحية الإشعارات: غير مفعّلة ✗"
         }
+        grantNotifBtnRef?.visibility = if (enabled) android.view.View.GONE else android.view.View.VISIBLE
         runDiagnostics()
     }
 
