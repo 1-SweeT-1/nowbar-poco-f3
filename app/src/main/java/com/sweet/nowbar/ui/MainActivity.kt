@@ -346,12 +346,13 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        fun makeSwitch(label: String, key: String, defaultVal: Boolean): MaterialSwitch {
+        fun makeSwitch(label: String, key: String, defaultVal: Boolean, onChanged: ((Boolean) -> Unit)? = null): MaterialSwitch {
             return MaterialSwitch(this).apply {
                 text = label
                 isChecked = prefs.getBoolean(key, defaultVal)
                 setPadding(0, 0, 0, dp(8))
                 setOnCheckedChangeListener { _, isChecked ->
+                onChanged?.invoke(isChecked)
                     prefs.edit().putBoolean(key, isChecked).apply()
                     pushSettings()
                 }
@@ -460,10 +461,11 @@ class MainActivity : AppCompatActivity() {
         val tabGeneral = makeIosCard()
         val tabPosition = makeIosCard().apply { visibility = android.view.View.GONE }
         val tabAppearance = makeIosCard().apply { visibility = android.view.View.GONE }
+        val tabSystemEvents = makeIosCard().apply { visibility = android.view.View.GONE }
         val tabDiag = makeIosCard().apply { visibility = android.view.View.GONE }
 
-        val tabs = listOf(tabGeneral, tabPosition, tabAppearance, tabDiag)
-        val tabNames = listOf("عام", "الموضع", "المظهر", "التشخيص")
+        val tabs = listOf(tabGeneral, tabPosition, tabAppearance, tabSystemEvents, tabDiag)
+        val tabNames = listOf("عام", "الموضع", "المظهر", "أحداث النظام", "التشخيص")
         val tabBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(3), dp(3), dp(3), dp(3))
@@ -563,7 +565,10 @@ class MainActivity : AppCompatActivity() {
         val hideInFgSwitch = makeSwitch("إخفاء داخل التطبيق نفسه (Hide in Foreground)", "hide_in_fg", false)
         val ignoreDndSwitch = makeSwitch("تجاهل في وضع عدم الإزعاج (DND)", "hide_in_dnd", false)
         val ignoreNonRemSwitch = makeSwitch("تجاهل الإشعارات الثابتة (عدا المكالمات/الموسيقى)", "ignore_non_removable", false)
-        val systemEventsSwitch = makeSwitch("أحداث النظام (الكل)", "system_events", true)
+        var updateSysSubState: ((Boolean) -> Unit)? = null
+        val systemEventsSwitch = makeSwitch("أحداث النظام (الكل)", "system_events", true) { enabled ->
+            updateSysSubState?.invoke(enabled)
+        }
         val sysBtEventsSwitch = makeSwitch("البلوتوث والسماعة", "sys_bt_events", true)
         val sysRingerEventsSwitch = makeSwitch("وضع الصوت والصامت والاهتزاز", "sys_ringer_events", true)
         val sysBatEventsSwitch = makeSwitch("تنبيه البطارية المنخفضة", "sys_bat_events", true)
@@ -637,15 +642,26 @@ class MainActivity : AppCompatActivity() {
         tabAppearance.addView(hideInFgSwitch)
         tabAppearance.addView(ignoreDndSwitch)
         tabAppearance.addView(ignoreNonRemSwitch)
-        tabAppearance.addView(systemEventsSwitch)
-        tabAppearance.addView(sysBtEventsSwitch)
-        tabAppearance.addView(sysRingerEventsSwitch)
-        tabAppearance.addView(sysBatEventsSwitch)
-        tabAppearance.addView(sysChargingEventsSwitch)
-        tabAppearance.addView(showCameraEventSwitch)
         tabAppearance.addView(makeSection("تخصيص زمن الاختفاء"))
         makeIntSlider(tabAppearance, "إغلاق الكارت الموسّع بعد", "collapse_delay_sec", 2, 12, 4, "ث")
-        makeIntSlider(tabAppearance, "مدة إشعارات النظام", "system_event_sec", 1, 8, 3, "ث")
+        tabSystemEvents.addView(makeSection("التحكم العام بأحداث النظام"))
+        tabSystemEvents.addView(systemEventsSwitch)
+        tabSystemEvents.addView(makeSection("الأحداث الفردية"))
+        tabSystemEvents.addView(sysBtEventsSwitch)
+        tabSystemEvents.addView(sysRingerEventsSwitch)
+        tabSystemEvents.addView(sysBatEventsSwitch)
+        tabSystemEvents.addView(sysChargingEventsSwitch)
+        tabSystemEvents.addView(showCameraEventSwitch)
+        tabSystemEvents.addView(makeSection("مدة العرض"))
+        makeIntSlider(tabSystemEvents, "مدة إشعارات النظام", "system_event_sec", 1, 8, 3, "ث")
+        val sysSubSwitches = listOf(sysBtEventsSwitch, sysRingerEventsSwitch, sysBatEventsSwitch, sysChargingEventsSwitch, showCameraEventSwitch)
+        updateSysSubState = { enabled ->
+            sysSubSwitches.forEach { sw ->
+                sw.isEnabled = enabled
+                sw.alpha = if (enabled) 1f else 0.45f
+            }
+        }
+        updateSysSubState?.invoke(systemEventsSwitch.isChecked)
         makeIntSlider(tabAppearance, "اختفاء Smart Peek بعد", "event_hide_sec", 2, 10, 4, "ث")
         makeIntSlider(tabAppearance, "اختفاء Face ID بعد الفتح (×0.1ث)", "faceid_hide_ds", 5, 30, 12, "")
 
@@ -733,6 +749,7 @@ class MainActivity : AppCompatActivity() {
             Triple("عام والإشعارات", "شاشة القفل، الصلاحيات، والتطبيقات", Pair("🔔", "#FF3B30")),
             Triple("الموضع والحجم", "إحداثيات الكبسولة، التدوير، و Face ID", Pair("↔", "#34C759")),
             Triple("المظهر والأنيميشن", "الحركة، التوهج، وقواعد التجاهل", Pair("✦", "#AF52DE")),
+            Triple("أحداث النظام", "الشحن، البلوتوث، الصوت، ومؤشر الكاميرا", Pair("⚙", "#FF9500")),
             Triple("التشخيص والنسخ", "اختبارات حية، نسخ احتياطي، وإعادة تشغيل", Pair("⚡", "#0A84FF"))
         )
         hubItems.forEachIndexed { idx, item ->
@@ -807,6 +824,7 @@ class MainActivity : AppCompatActivity() {
         root.addView(tabGeneral)
         root.addView(tabPosition)
         root.addView(tabAppearance)
+        root.addView(tabSystemEvents)
         root.addView(tabDiag)
 
         val iosBlue = Color.parseColor("#0A84FF")
