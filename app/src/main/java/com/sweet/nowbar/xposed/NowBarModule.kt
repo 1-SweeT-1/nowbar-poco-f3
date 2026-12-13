@@ -502,85 +502,70 @@ private var hideInDnd = false
                 }
             }
 
-            val sci = XposedHelpers.findClassIfExists(
-                "com.android.systemui.shade.ShadeControllerImpl",
-                classLoader
-            )
-            if (sci != null) {
+            val sciName = "com.android.systemui.shade.ShadeControllerImpl"
+            if (XposedHelpers.findClassIfExists(sciName, classLoader) != null) {
                 for (m in listOf("makeExpandedVisible", "expandToNotifications", "expandToQs", "postAnimateExpandQs", "postOnShadeExpanded")) {
-                    runCatching {
-                        XposedBridge.hookAllMethods(sci, m, object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                val changed = if (m.contains("Qs", ignoreCase = true)) {
-                                    val c = !isQsExpanded; isQsExpanded = true; isShadeWinExpanded = true; c
-                                } else {
-                                    val c = !isShadeWinExpanded; isShadeWinExpanded = true; c
-                                }
-                                if (changed) mainHandler.post { updateVisibility() }
+                    SafeHook.hookAllMethods(classLoader, sciName, m, object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            val changed = if (m.contains("Qs", ignoreCase = true)) {
+                                val c = !isQsExpanded; isQsExpanded = true; isShadeWinExpanded = true; c
+                            } else {
+                                val c = !isShadeWinExpanded; isShadeWinExpanded = true; c
                             }
-                        })
-                        shadeHooksMatched++
-                        matchedHookTags.add("Shade")
-                    }
+                            if (changed) mainHandler.post { updateVisibility() }
+                        }
+                    })
+                    shadeHooksMatched++
+                    matchedHookTags.add("Shade")
                 }
                 for (m in listOf("makeExpandedInvisible", "closeShadeIfOpen", "collapseOnMainThread")) {
-                    runCatching {
-                        XposedBridge.hookAllMethods(sci, m, object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                if (isShadeWinExpanded || isShadeExpanded || isQsExpanded) {
-                                    isShadeWinExpanded = false
-                                    isShadeExpanded = false
-                                    isQsExpanded = false
-                                    mainHandler.post { updateVisibility() }
-                                }
+                    SafeHook.hookAllMethods(classLoader, sciName, m, object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            if (isShadeWinExpanded || isShadeExpanded || isQsExpanded) {
+                                isShadeWinExpanded = false
+                                isShadeExpanded = false
+                                isQsExpanded = false
+                                mainHandler.post { updateVisibility() }
                             }
-                        })
-                        shadeHooksMatched++
-                    }
+                        }
+                    })
+                    shadeHooksMatched++
                 }
             }
 
             // Real Face Unlock / Biometric hooks on KeyguardUpdateMonitor (Android 17 / Infinity-X DEX verified)
-            val kum = XposedHelpers.findClassIfExists("com.android.keyguard.KeyguardUpdateMonitor", classLoader)
-            if (kum != null) {
+            val kumName = "com.android.keyguard.KeyguardUpdateMonitor"
+            if (XposedHelpers.findClassIfExists(kumName, classLoader) != null) {
                 for (m in listOf("onFaceAuthenticated", "onFingerprintAuthenticated")) {
-                    runCatching {
-                        XposedBridge.hookAllMethods(kum, m, object : XC_MethodHook() {
-                            override fun afterHookedMethod(param: MethodHookParam) {
-                                mainHandler.post { onFaceUnlockResult(success = true) }
-                            }
-                        })
-                        faceHooksMatched++
+                    SafeHook.hookAllMethods(classLoader, kumName, m, object : XC_MethodHook() {
+                        override fun afterHookedMethod(param: MethodHookParam) {
+                            mainHandler.post { onFaceUnlockResult(success = true) }
+                        }
+                    })
+                    faceHooksMatched++
+                }
+                SafeHook.hookAllMethods(classLoader, kumName, "handleFaceHelp", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        mainHandler.post { onFaceUnlockScanning() }
                     }
-                }
-                runCatching {
-                    XposedBridge.hookAllMethods(kum, "handleFaceHelp", object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            mainHandler.post { onFaceUnlockScanning() }
-                        }
-                    })
-                    faceHooksMatched++
-                }
-                runCatching {
-                    XposedBridge.hookAllMethods(kum, "onAlternateBouncerVisibilityChange", object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            val vis = param.args.firstOrNull() as? Boolean ?: return
-                            if (vis) mainHandler.post { onFaceUnlockScanning() }
-                        }
-                    })
-                    faceHooksMatched++
-                }
-                runCatching {
-                    XposedBridge.hookAllMethods(kum, "onTrustChanged", object : XC_MethodHook() {
-                        override fun afterHookedMethod(param: MethodHookParam) {
-                            mainHandler.post { updateVisibility() }
-                        }
-                    })
-                    faceHooksMatched++
-                    matchedHookTags.add("KUM:Trust")
-                }
+                })
+                faceHooksMatched++
+                SafeHook.hookAllMethods(classLoader, kumName, "onAlternateBouncerVisibilityChange", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        val vis = param.args.firstOrNull() as? Boolean ?: return
+                        if (vis) mainHandler.post { onFaceUnlockScanning() }
+                    }
+                })
+                faceHooksMatched++
+                SafeHook.hookAllMethods(classLoader, kumName, "onTrustChanged", object : XC_MethodHook() {
+                    override fun afterHookedMethod(param: MethodHookParam) {
+                        mainHandler.post { updateVisibility() }
+                    }
+                })
+                faceHooksMatched++
+                matchedHookTags.add("KUM:Trust")
                 matchedHookTags.add("KUM")
-                XposedBridge.log("NowBar: Hooked KeyguardUpdateMonitor Android 17 callbacks ($faceHooksMatched)")
+                XposedBridge.log("NowBar: KeyguardUpdateMonitor hooks requested via SafeHook ($faceHooksMatched)")
             }
 
             // Direct sync to KeyguardIndicationController / KeyguardIndicationTextView ("Recognizing face..." / "not recognized")
