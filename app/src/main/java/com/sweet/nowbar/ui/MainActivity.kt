@@ -89,27 +89,110 @@ class MainActivity : AppCompatActivity() {
         val dp = { v: Int -> (v * resources.displayMetrics.density).toInt() }
 
         window.statusBarColor = Color.BLACK
-        window.navigationBarColor = Color.BLACK
-        window.decorView.setBackgroundColor(Color.BLACK)
-
-        val appThemeColors = intArrayOf(
-            Color.BLACK,
-            Color.parseColor("#0E1420"),
-            Color.parseColor("#0B1612"),
-            Color.parseColor("#14151A")
+        data class AppPalette(
+            val name: String,
+            val bgTop: Int,
+            val bgBottom: Int,
+            val card: Int,
+            val cardBorder: Int,
+            val segBg: Int,
+            val text: Int,
+            val muted: Int,
+            val accent: Int,
+            val accentSoft: Int,
+            val switchOn: Int,
+            val switchOff: Int,
+            val divider: Int,
+            val specularTop: Int,
+            val radiusDp: Int,
+            val isLight: Boolean,
+            val swatchStart: Int,
+            val swatchEnd: Int
         )
-        val appThemeNames = arrayOf("AMOLED أسود", "داكن أزرق", "أخضر زمردي", "رمادي زجاجي")
-        val curAppTheme = prefs.getInt("app_theme", 0).coerceIn(0, appThemeColors.lastIndex)
+        val palettes = listOf(
+            AppPalette(
+                "Liquid Glass", Color.parseColor("#1D3557"), Color.parseColor("#060B14"),
+                Color.parseColor("#1CFFFFFF"), Color.parseColor("#38FFFFFF"),
+                Color.parseColor("#18FFFFFF"), Color.parseColor("#F8FAFC"), Color.parseColor("#A5B4C8"),
+                Color.parseColor("#38BDF8"), Color.parseColor("#2E38BDF8"),
+                Color.parseColor("#38BDF8"), Color.parseColor("#33FFFFFF"),
+                Color.parseColor("#1AFFFFFF"), Color.parseColor("#4DFFFFFF"), 22, false,
+                Color.parseColor("#0EA5E9"), Color.parseColor("#1E293B")
+            ),
+            AppPalette(
+                "iPhone Dark", Color.BLACK, Color.BLACK,
+                Color.parseColor("#1C1C1E"), Color.parseColor("#2C2C2E"),
+                Color.parseColor("#1C1C1E"), Color.WHITE, Color.parseColor("#8E8E93"),
+                Color.parseColor("#0A84FF"), Color.parseColor("#290A84FF"),
+                Color.parseColor("#34C759"), Color.parseColor("#39393D"),
+                Color.parseColor("#14FFFFFF"), Color.TRANSPARENT, 16, false,
+                Color.BLACK, Color.parseColor("#0A84FF")
+            ),
+            AppPalette(
+                "One UI 7", Color.parseColor("#0B101A"), Color.parseColor("#0B101A"),
+                Color.parseColor("#172030"), Color.parseColor("#243149"),
+                Color.parseColor("#131B29"), Color.parseColor("#F1F5F9"), Color.parseColor("#94A3B8"),
+                Color.parseColor("#3B82F6"), Color.parseColor("#2E3B82F6"),
+                Color.parseColor("#3B82F6"), Color.parseColor("#334155"),
+                Color.parseColor("#12FFFFFF"), Color.parseColor("#14FFFFFF"), 26, false,
+                Color.parseColor("#0F172A"), Color.parseColor("#3B82F6")
+            ),
+            AppPalette(
+                "Emerald Mist", Color.parseColor("#0D3B2E"), Color.parseColor("#07130F"),
+                Color.parseColor("#B8102C23"), Color.parseColor("#3834D399"),
+                Color.parseColor("#B8102C23"), Color.parseColor("#ECFDF5"), Color.parseColor("#AA86EFAC"),
+                Color.parseColor("#10B981"), Color.parseColor("#2E10B981"),
+                Color.parseColor("#34D399"), Color.parseColor("#29FFFFFF"),
+                Color.parseColor("#1F34D399"), Color.parseColor("#38A7F3D0"), 20, false,
+                Color.parseColor("#064E3B"), Color.parseColor("#34D399")
+            ),
+            AppPalette(
+                "Sunset Glass", Color.parseColor("#4C1D4B"), Color.parseColor("#110B14"),
+                Color.parseColor("#16FFFFFF"), Color.parseColor("#3DFB923C"),
+                Color.parseColor("#16FFFFFF"), Color.parseColor("#FFF7ED"), Color.parseColor("#D6B4C4"),
+                Color.parseColor("#FB923C"), Color.parseColor("#2EFB923C"),
+                Color.parseColor("#FB923C"), Color.parseColor("#2EFFFFFF"),
+                Color.parseColor("#18FFFFFF"), Color.parseColor("#44FED7AA"), 22, false,
+                Color.parseColor("#4C1D4B"), Color.parseColor("#FB923C")
+            ),
+            AppPalette(
+                "iPhone Light", Color.parseColor("#F2F2F7"), Color.parseColor("#F2F2F7"),
+                Color.WHITE, Color.parseColor("#E5E5EA"),
+                Color.parseColor("#E5E5EA"), Color.parseColor("#111827"), Color.parseColor("#6B7280"),
+                Color.parseColor("#007AFF"), Color.parseColor("#1F007AFF"),
+                Color.parseColor("#34C759"), Color.parseColor("#D1D5DB"),
+                Color.parseColor("#14000000"), Color.TRANSPARENT, 18, true,
+                Color.parseColor("#F2F2F7"), Color.parseColor("#007AFF")
+            )
+        )
+        val curAppTheme = prefs.getInt("app_theme", 0).coerceIn(0, palettes.lastIndex)
+        val pal = palettes[curAppTheme]
+
+        window.statusBarColor = pal.bgTop
+        window.navigationBarColor = pal.bgBottom
+        window.decorView.setBackgroundColor(pal.bgBottom)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            window.insetsController?.setSystemBarsAppearance(
+                if (pal.isLight) android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS else 0,
+                android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            )
+        }
+
+        val rootBg = if (pal.bgTop != pal.bgBottom) {
+            GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(pal.bgTop, pal.bgBottom))
+        } else {
+            GradientDrawable().apply { setColor(pal.bgBottom) }
+        }
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(appThemeColors[curAppTheme])
+            background = rootBg
             setPadding(dp(18), dp(28), dp(18), dp(28))
         }
 
         val title = TextView(this).apply {
             text = "SweeT Lock"
             textSize = 31f
-            setTextColor(Color.WHITE)
+            setTextColor(pal.text)
             typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
             setPadding(dp(4), 0, dp(4), dp(12))
         }
@@ -772,13 +855,65 @@ class MainActivity : AppCompatActivity() {
             String.format(java.util.Locale.US, "%.1fث", v / 10f)
         }
 
-        val appThemeBtn = MaterialButton(this).apply {
-            text = "ثيم التطبيق: ${appThemeNames[curAppTheme]}"
-            setOnClickListener {
-                val next = (prefs.getInt("app_theme", 0) + 1) % appThemeNames.size
-                prefs.edit().putInt("app_theme", next).apply()
-                recreate()
+        // 2x3 Visual Theme Swatch Grid (1-tap full-app theme switch)
+        val swatchContainer = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(0, dp(4), 0, dp(4))
+        }
+        for (rowIdx in 0 until 2) {
+            val sRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(6) }
             }
+            for (colIdx in 0 until 3) {
+                val tIdx = rowIdx * 3 + colIdx
+                val pItem = palettes[tIdx]
+                val isSelected = tIdx == curAppTheme
+                val cell = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = android.view.Gravity.CENTER
+                    setPadding(dp(6), dp(8), dp(6), dp(8))
+                    background = GradientDrawable().apply {
+                        setColor(if (isSelected) pal.accentSoft else pal.segBg)
+                        cornerRadius = dp(12).toFloat()
+                        setStroke(dp(if (isSelected) 2 else 1), if (isSelected) pal.accent else pal.cardBorder)
+                    }
+                    layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginStart = if (colIdx > 0) dp(3) else 0
+                        marginEnd = if (colIdx < 2) dp(3) else 0
+                    }
+                    addView(android.view.View(this@MainActivity).apply {
+                        background = GradientDrawable(
+                            GradientDrawable.Orientation.TL_BR,
+                            intArrayOf(pItem.swatchStart, pItem.swatchEnd)
+                        ).apply {
+                            shape = GradientDrawable.OVAL
+                            setStroke(dp(1), Color.parseColor("#55FFFFFF"))
+                        }
+                        layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
+                    })
+                    addView(TextView(this@MainActivity).apply {
+                        text = pItem.name
+                        textSize = 10.5f
+                        tag = "ios_keep_color"
+                        setTextColor(pal.text)
+                        gravity = android.view.Gravity.CENTER
+                        setPadding(0, dp(4), 0, 0)
+                        maxLines = 1
+                    })
+                    setOnClickListener {
+                        if (tIdx != curAppTheme) {
+                            prefs.edit().putInt("app_theme", tIdx).apply()
+                            recreate()
+                        }
+                    }
+                }
+                sRow.addView(cell)
+            }
+            swatchContainer.addView(sRow)
         }
         val previewChargeBtn = MaterialButton(this).apply {
             text = "▶ تجربة شحن"
@@ -802,7 +937,7 @@ class MainActivity : AppCompatActivity() {
         }
         tabAppearance.addView(makeSection("ثيم التطبيق والحركة"))
         val splitPillSwitch = makeSwitch("الكبسولة المزدوجة لإشعارين معاً (Split Pill)", "split_pill_enabled", true)
-        tabAppearance.addView(appThemeBtn)
+        tabAppearance.addView(swatchContainer)
         tabAppearance.addView(splitPillSwitch)
         tabAppearance.addView(quickAnimSwitch)
         tabAppearance.addView(glowBorderSwitch)
@@ -941,6 +1076,7 @@ class MainActivity : AppCompatActivity() {
             }
             val showSet = tabGroups[activeIdx]
             tabs.forEach { v -> v.visibility = if (v in showSet) android.view.View.VISIBLE else android.view.View.GONE }
+            prefs.edit().putInt("last_seg_tab", activeIdx).apply()
             mainScroll?.scrollTo(0, 0)
         }
         segLabels.forEachIndexed { idx, label ->
@@ -957,10 +1093,24 @@ class MainActivity : AppCompatActivity() {
             segButtons.add(btn)
             segBar.addView(btn)
         }
+        segBar.background = GradientDrawable().apply {
+            setColor(pal.segBg)
+            cornerRadius = dp(15).toFloat()
+            setStroke(dp(1), pal.cardBorder)
+        }
         hubCard.visibility = android.view.View.GONE
         subNavBar.visibility = android.view.View.GONE
         backToHub = null
-        selectSegTab(0)
+        val savedTab = prefs.getInt("last_seg_tab", 0).coerceIn(0, segLabels.lastIndex)
+        selectSegTab(savedTab)
+        segButtons.forEachIndexed { j, btn ->
+            val on = j == savedTab
+            btn.setTextColor(if (on) Color.WHITE else pal.muted)
+            btn.background = if (on) GradientDrawable().apply {
+                setColor(pal.accent)
+                cornerRadius = dp(11).toFloat()
+            } else null
+        }
         root.addView(hubHeader)
         root.addView(segBar)
         root.addView(subNavBar)
@@ -971,14 +1121,27 @@ class MainActivity : AppCompatActivity() {
         root.addView(tabSystemEvents)
         root.addView(tabDiag)
 
-        val iosBlue = Color.parseColor("#0A84FF")
-        val iosGreen = Color.parseColor("#34C759")
         val iosRed = Color.parseColor("#FF453A")
         val switchTrackColors = android.content.res.ColorStateList(
             arrayOf(intArrayOf(android.R.attr.state_checked), intArrayOf()),
-            intArrayOf(iosGreen, Color.parseColor("#39393D"))
+            intArrayOf(pal.switchOn, pal.switchOff)
         )
         val thumbWhite = android.content.res.ColorStateList.valueOf(Color.WHITE)
+
+        fun makeThemedCardBg(open: Boolean): android.graphics.drawable.Drawable {
+            val base = GradientDrawable().apply {
+                setColor(pal.card)
+                cornerRadius = dp(pal.radiusDp).toFloat()
+                setStroke(dp(1), if (open) pal.accent else pal.cardBorder)
+            }
+            return if (pal.specularTop != Color.TRANSPARENT) {
+                val spec = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(pal.specularTop, Color.TRANSPARENT)
+                ).apply { cornerRadius = dp(pal.radiusDp).toFloat() }
+                android.graphics.drawable.LayerDrawable(arrayOf(base, spec))
+            } else base
+        }
 
         fun applyIosTheme(view: android.view.View) {
             when (view) {
@@ -989,48 +1152,45 @@ class MainActivity : AppCompatActivity() {
                     )
                     view.gravity = android.view.Gravity.CENTER_VERTICAL
                     view.textAlignment = android.view.View.TEXT_ALIGNMENT_VIEW_START
-                    view.setTextColor(Color.parseColor("#F5F5F7"))
-                    view.textSize = 14.5f
+                    view.setTextColor(pal.text)
+                    view.textSize = 14f
                     view.trackTintList = switchTrackColors
                     view.thumbTintList = thumbWhite
                     view.trackDecorationTintList = android.content.res.ColorStateList.valueOf(Color.TRANSPARENT)
                     view.setPadding(0, dp(8), 0, dp(8))
                 }
                 is SeekBar -> {
-                    view.progressTintList = android.content.res.ColorStateList.valueOf(iosBlue)
+                    view.progressTintList = android.content.res.ColorStateList.valueOf(pal.accent)
                     view.thumbTintList = android.content.res.ColorStateList.valueOf(Color.WHITE)
-                    view.progressBackgroundTintList = android.content.res.ColorStateList.valueOf(Color.parseColor("#3A3A3C"))
+                    view.progressBackgroundTintList = android.content.res.ColorStateList.valueOf(pal.switchOff)
                 }
                 is MaterialButton -> {
                     val label = view.text?.toString() ?: ""
-                    val isDanger = label.contains("مسح") || label.contains("ضبط") || label.contains("Failure") || label.contains("إعادة تشغيل")
-                    val isSuccess = label.contains("Success") || label.contains("تشغيل") || label.contains("تجربة الدورة")
-                    val isAccent = label.contains("صلاحية") || label.contains("اختيار") || label.contains("تصدير") || label.contains("استيراد")
+                    val isDanger = label.contains("ضبط") || label.contains("إعادة تشغيل")
+                    val isAccent = label.contains("حفظ") || label.contains("تجربة") || label.contains("اختيار") || label.contains("صلاحية")
                     val bgColor = when {
-                        isDanger -> Color.parseColor("#3A1D20")
-                        isSuccess -> Color.parseColor("#163522")
-                        isAccent -> Color.parseColor("#152A45")
-                        else -> Color.parseColor("#2C2C2E")
+                        isDanger -> Color.parseColor("#2A1618")
+                        isAccent -> pal.accentSoft
+                        else -> pal.segBg
                     }
                     val fgColor = when {
                         isDanger -> iosRed
-                        isSuccess -> iosGreen
-                        isAccent -> iosBlue
-                        else -> Color.parseColor("#F5F5F7")
+                        isAccent -> pal.accent
+                        else -> pal.text
                     }
                     view.backgroundTintList = android.content.res.ColorStateList.valueOf(bgColor)
                     view.setTextColor(fgColor)
                     view.cornerRadius = dp(12)
                     view.elevation = 0f
                     view.stateListAnimator = null
-                    view.textSize = 12.5f
+                    view.textSize = 12f
                     view.isAllCaps = false
                     view.strokeWidth = 0
                 }
                 is TextView -> {
                     if (view !== title && view !== subtitle && view !== diagStatusView &&
-                        view.currentTextColor != Color.parseColor("#8E8E93") && view.tag != "ios_keep_color" && !tabButtons.contains(view)) {
-                        view.setTextColor(Color.parseColor("#E5E5EA"))
+                        view.tag != "ios_keep_color" && !tabButtons.contains(view)) {
+                        view.setTextColor(if (view.tag == "ios_section") pal.muted else pal.text)
                     }
                 }
             }
@@ -1040,45 +1200,118 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        fun groupTabIntoIosCards(tab: LinearLayout) {
+        // Convert every section into a sleek closed iOS Accordion card with auto-collapse siblings!
+        fun groupTabIntoAccordions(tab: LinearLayout, startOpenFirst: Boolean = false) {
             val items = (0 until tab.childCount).map { tab.getChildAt(it) }
             tab.removeAllViews()
             tab.background = null
             tab.setPadding(0, 0, 0, 0)
-            var card: LinearLayout? = null
-            fun ensureCard(): LinearLayout {
-                if (card == null) {
-                    card = makeIosCard().apply {
-                        setPadding(dp(14), dp(6), dp(14), dp(8))
-                        layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(10) }
-                    }
-                    tab.addView(card)
+            val groupBodies = mutableListOf<Triple<LinearLayout, LinearLayout, TextView>>()
+            var curTitle = "إعدادات"
+            var curBody: LinearLayout? = null
+            var curCount = 0
+            var curBadge: TextView? = null
+            fun startGroup(secTitle: String) {
+                curTitle = secTitle
+                curCount = 0
+                val isOpen = startOpenFirst && groupBodies.isEmpty()
+                val accCard = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    background = makeThemedCardBg(isOpen)
+                    layoutParams = LinearLayout.LayoutParams(
+                        android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                        android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                    ).apply { bottomMargin = dp(9) }
                 }
-                return card!!
+                val cntBadge = TextView(this).apply {
+                    text = "0"
+                    textSize = 10.5f
+                    tag = "ios_keep_color"
+                    setTextColor(pal.accent)
+                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    setPadding(dp(7), dp(2), dp(7), dp(2))
+                    background = GradientDrawable().apply {
+                        setColor(pal.accentSoft)
+                        cornerRadius = dp(99).toFloat()
+                    }
+                }
+                val chev = TextView(this).apply {
+                    text = if (isOpen) "⌃" else "⌄"
+                    textSize = 15f
+                    tag = "ios_keep_color"
+                    setTextColor(if (isOpen) pal.accent else pal.muted)
+                    setPadding(dp(8), 0, 0, 0)
+                }
+                val head = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = android.view.Gravity.CENTER_VERTICAL
+                    setPadding(dp(14), dp(13), dp(14), dp(13))
+                    addView(TextView(this@MainActivity).apply {
+                        text = curTitle
+                        textSize = 14f
+                        tag = "ios_keep_color"
+                        setTextColor(pal.text)
+                        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+                        layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    })
+                    addView(cntBadge)
+                    addView(chev)
+                }
+                val body = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(14), 0, dp(14), dp(10))
+                    visibility = if (isOpen) android.view.View.VISIBLE else android.view.View.GONE
+                }
+                head.setOnClickListener {
+                    val opening = body.visibility != android.view.View.VISIBLE
+                    groupBodies.forEach { (c, b, ch) ->
+                        b.visibility = android.view.View.GONE
+                        ch.text = "⌄"
+                        ch.setTextColor(pal.muted)
+                        c.background = makeThemedCardBg(false)
+                    }
+                    if (opening) {
+                        body.visibility = android.view.View.VISIBLE
+                        chev.text = "⌃"
+                        chev.setTextColor(pal.accent)
+                        accCard.background = makeThemedCardBg(true)
+                    }
+                }
+                accCard.addView(head)
+                accCard.addView(body)
+                tab.addView(accCard)
+                groupBodies.add(Triple(accCard, body, chev))
+                curBody = body
+                curBadge = cntBadge
             }
             for (child in items) {
-                if (child.tag == "ios_section") {
-                    card = null
-                    tab.addView(child)
+                if (child.tag == "ios_section" && child is TextView) {
+                    startGroup(child.text?.toString() ?: "إعدادات")
                 } else {
-                    val c = ensureCard()
-                    val prev = if (c.childCount > 0) c.getChildAt(c.childCount - 1) else null
-                    val isBtnRow = { v: android.view.View -> v is LinearLayout && v.tag != "ios_slider_row" }; val needDiv = prev != null && child !is SeekBar && child !is MaterialButton && prev !is MaterialButton && !(isBtnRow(prev) && isBtnRow(child))
-                    if (needDiv) {
-                        c.addView(android.view.View(this).apply {
-                            setBackgroundColor(Color.parseColor("#2C2C2E"))
-                            layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1).apply { topMargin = dp(2); bottomMargin = dp(2) }
+                    if (curBody == null) startGroup(curTitle)
+                    val b = curBody!!
+                    if (b.childCount > 0 && child !is SeekBar && child !is MaterialButton) {
+                        b.addView(android.view.View(this).apply {
+                            setBackgroundColor(pal.divider)
+                            layoutParams = LinearLayout.LayoutParams(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1).apply {
+                                topMargin = dp(1); bottomMargin = dp(1)
+                            }
                         })
                     }
-                    c.addView(child)
+                    b.addView(child)
+                    curCount++
+                    curBadge?.text = "$curCount"
                 }
             }
         }
-        tabs.forEach { groupTabIntoIosCards(it); applyIosTheme(it) }
-
+        tabs.forEach { t -> groupTabIntoAccordions(t, startOpenFirst = (t === tabDiag)); applyIosTheme(t) }
         mainScroll = ScrollView(this).apply {
             fitsSystemWindows = true
-            setBackgroundColor(Color.BLACK)
+            background = if (pal.bgTop != pal.bgBottom) {
+                GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(pal.bgTop, pal.bgBottom))
+            } else {
+                GradientDrawable().apply { setColor(pal.bgBottom) }
+            }
             addView(root)
         }
         setContentView(mainScroll)
