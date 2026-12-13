@@ -139,6 +139,7 @@ private var hideInDnd = false
     private var lastLpX = Int.MIN_VALUE
     private var lastLpY = Int.MIN_VALUE
     private var lastLpFlags = Int.MIN_VALUE
+    private var lastLpCutoutMode = Int.MIN_VALUE
     private var wasChargingPlugged = false
     private var chargingOnAod = true
     private var hideRomChargingAod = false
@@ -1408,11 +1409,10 @@ private var hideInDnd = false
                             view.expandIfCollapsed()
                         }
                         if (!isKeyguardShowing) {
-                            smartPopUntilMs = SystemClock.elapsedRealtime() + 2600L
-                            mainHandler.removeCallbacks(smartPeekClearRunnable)
-                            mainHandler.postDelayed(smartPeekClearRunnable, 2700L)
+                            triggerSmartPeek()
+                        } else {
+                            updateVisibility()
                         }
-                        triggerSmartPeek()
                     }
 
                     NowBarActions.ACTION_ALLOWED_APPS_CHANGED -> {
@@ -1598,7 +1598,7 @@ private var hideInDnd = false
                                 timeLeftText = if (pct < 100) "\u0628\u0627\u0642\u064A 45\u062F" else ""
                             )
                         )
-                        triggerSmartPeek()
+                        triggerSmartPeek(minSec = 10)
                         updateVisibility()
                         XposedBridge.log("NowBar/TEST: TEST_CHARGING pct=$pct fast=$fast")
                     }
@@ -1606,7 +1606,7 @@ private var hideInDnd = false
                     NowBarActions.ACTION_TEST_SYSTEM_EVENT -> {
                         val t = intent.getStringExtra(NowBarActions.EXTRA_TITLE) ?: "Test event"
                         val icon = intent.getStringExtra(NowBarActions.EXTRA_TEST_ICON) ?: "bt"
-                        showTransientSystemEvent("test_$icon", t, "", icon)
+                        showTransientSystemEvent("test_$icon", t, "", icon, overrideSec = 10)
                         XposedBridge.log("NowBar/TEST: TEST_SYSTEM_EVENT icon=$icon")
                     }
 
@@ -1717,11 +1717,13 @@ private var hideInDnd = false
                 lp.x = homeX + (homeOffsetX * density).toInt()
                 lp.y = homeY + (homeOffsetY * density).toInt()
             }
-            if (lp.gravity != lastLpGravity || lp.x != lastLpX || lp.y != lastLpY || lp.flags != lastLpFlags) {
+            val curCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) lp.layoutInDisplayCutoutMode else 0
+            if (lp.gravity != lastLpGravity || lp.x != lastLpX || lp.y != lastLpY || lp.flags != lastLpFlags || curCutoutMode != lastLpCutoutMode) {
                 lastLpGravity = lp.gravity
                 lastLpX = lp.x
                 lastLpY = lp.y
                 lastLpFlags = lp.flags
+                lastLpCutoutMode = curCutoutMode
                 wm.updateViewLayout(view, lp)
             }
         }
@@ -1769,13 +1771,14 @@ private var hideInDnd = false
     private var lastSysMs = 0L
     private val sysRuns = mutableMapOf<String, Runnable>()
 
-    private fun showTransientSystemEvent(id: String, title: String, subtitle: String, iconType: String) {
+    private fun showTransientSystemEvent(id: String, title: String, subtitle: String, iconType: String, overrideSec: Int = 0) {
         val view = pillView ?: return
         val now = SystemClock.elapsedRealtime()
         val sig = "$id:$title:$subtitle"
-        if (sig == lastSysSig && now - lastSysMs < 1500L) return
+        if (overrideSec <= 0 && sig == lastSysSig && now - lastSysMs < 1500L) return
         lastSysSig = sig; lastSysMs = now
-        val durMs = systemEventSec * 1000L
+        val effSec = if (overrideSec > 0) overrideSec else systemEventSec
+        val durMs = effSec * 1000L
         temporarilyHidden = false
         view.updateCard(NowBarCard.SystemEvent(id, title, subtitle, iconType))
         smartPeekUntilMs = now + durMs
@@ -1796,13 +1799,14 @@ private var hideInDnd = false
         return topPkg == cardPkg
     }
 
-    private fun triggerSmartPeek() {
+    private fun triggerSmartPeek(minSec: Int = 0) {
         if (!isKeyguardShowing && (showOnHome || statusBarPill)) {
             mainHandler.removeCallbacks(smartPeekClearRunnable)
             if (eventHideSec <= 0) {
                 smartPeekUntilMs = Long.MAX_VALUE
             } else {
-                val durMs = eventHideSec * 1000L
+                val effSec = maxOf(eventHideSec, minSec)
+                val durMs = effSec * 1000L
                 smartPeekUntilMs = SystemClock.elapsedRealtime() + durMs
                 mainHandler.postDelayed(smartPeekClearRunnable, durMs + 100L)
             }

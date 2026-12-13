@@ -39,6 +39,7 @@ class MainActivity : AppCompatActivity() {
     private val testLabResults = mutableListOf<String>()
     private var diagReplyReceived = false
     private val diagHandler = Handler(Looper.getMainLooper())
+    private val testLabHandler = Handler(Looper.getMainLooper())
 
     private val exportSettingsLauncher = registerForActivityResult(
         ActivityResultContracts.CreateDocument("application/json")
@@ -812,9 +813,10 @@ class MainActivity : AppCompatActivity() {
         fun runTestScenario(name: String, expected: String, intent: Intent) {
             lastTestScenario = name
             testExpectedView.text = "المتوقع ($name): $expected"
+            testLabHandler.removeCallbacksAndMessages(null)
             if (intent.action != NowBarActions.ACTION_TEST_CLEAR) {
                 sendBroadcast(Intent(NowBarActions.ACTION_TEST_CLEAR))
-                diagHandler.postDelayed({
+                testLabHandler.postDelayed({
                     sendBroadcast(intent)
                     diagHandler.postDelayed({ runDiagnostics() }, 350L)
                 }, 120L)

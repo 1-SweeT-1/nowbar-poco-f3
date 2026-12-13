@@ -2,16 +2,24 @@
 
 ## Current State
 - Branch: `main`
-- Phases 1–5 + Animation Audit + Multi-Capsule + One UI 7 Lock Deck Polish: completed.
-  - Phase 3: animation & battery audit green.
-  - Phase 4 (`9f29803`, `0286c6f`): unified `SpringTokens` (`SpringTokens.kt`).
-  - Animation Audit (`c99eeef`): removed `TransitionManager` vs `container.animate()` conflicts, fixed `ACTION_UP` overshoot, scaled all durations via `SpringTokens.durationScale(...)`, uniform close (`scaleX == scaleY = 0.28f`).
-  - Multi-Capsule System (`5347f82`): added `splitPill2` (`3rd` icon or `+N` badge), fixed `splitPill` click listener, extracted `bindSatelliteIcon(...)`.
-  - Satellite Pull & Merge + Lock Deck Polish (latest):
-    - Added `animateSatelliteSwap(dot, targetIndex)` combining horizontal swap + pull & merge on `splitPill`/`splitPill2`.
-    - Lowered lock-screen `pillRow` `bottomMargin` (`10dp`/`6dp`/`2dp`) and softened `stackPeek`/`stackPeek2` (`alpha 0.72/0.42`, `scaleX 0.96/0.91`) for a subtle One UI 7 glass deck.
-- Side track T (Test Lab): `T1` (`75ea49f`), `T2` (`bd26fb4`), `da2e5f4` — all 8 scenarios confirmed working on device.
-- Security hardening (`205d65d`): `com.sweet.nowbar.permission.INTERNAL_IPC` (`signature`) protects `ipcReceiver` in `NowBarModule.kt`.
+- All phases + deep audit root-cause fixes completed.
+  - Latest fixes (from full subagent codebase audit):
+    1. **`NowBarPillView.kt`**:
+       - Fixed `setMiniMode(mini)` (was hardcoded `miniMode = true`, which forced lock-screen cards into mini mode and hid `compactSub`, `stackPeek`, `stackPeek2`).
+       - Fixed `isSlimMini = miniMode && !isExpanded && !isAodMode`.
+       - Stopped `render()` from clobbering in-flight `container` transforms (`alpha/translationY/scaleX/scaleY` now only reset when leaving `View.GONE`).
+       - Fixed `setAllowedVisible(true)` open race by tracking & cancelling `pendingOpenRunnable`.
+       - Removed duplicate manual alpha fade in `toggleExpanded()`.
+       - Upgraded `springView(...)` to cancel prior `SpringAnimation`s per `(view, prop)` and respect `isPowerSaveMode` / `romAnimScale` / `animSpeedPct` (`docs/S-1.md`).
+    2. **`NowBarModule.kt`**:
+       - Extended `ACTION_TEST_CHARGING` and `ACTION_TEST_SYSTEM_EVENT` to at least `10s` (`triggerSmartPeek(minSec = 10)` / `overrideSec = 10`) so test cards stay visible long enough to inspect.
+       - Removed redundant `smartPopUntilMs` / `smartPeekClearRunnable` overwrite in `ACTION_LIVE_APP_UPDATE`.
+       - Tracked `lastLpCutoutMode` in `applyWindowPosition()`.
+    3. **`MainActivity.kt`**:
+       - Separated `testLabHandler` from `diagHandler` so `onPause()` no longer drops delayed Test Lab broadcasts when locking the screen.
 
 ## Next Steps
-1. Install the latest GitHub Actions APK (`Build NowBar APK`) and verify Satellite Pull & Merge swap + subtle Lock Screen deck spacing on POCO F3.
+1. Install the latest GitHub Actions APK (`Build NowBar APK`), restart SystemUI, and verify:
+   - Lock screen shows full card (`compactSub`) + subtle `stackPeek`/`stackPeek2` + proper `pivotY`.
+   - Test Lab charging/system events stay visible for 10s even if locking the screen right after tap.
+   - Satellite `Pull & Merge` swap rebounds cleanly without snapping.

@@ -767,12 +767,21 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         if (pillHaptics) performHapticFeedback(feedbackConstant)
     }
 
+    private var pendingOpenRunnable: Runnable? = null
+
     fun setAllowedVisible(allowed: Boolean) {
         if (allowedVisible == allowed) return
         allowedVisible = allowed
+        pendingOpenRunnable?.let { removeCallbacks(it) }
+        pendingOpenRunnable = null
         if (romAnimScale <= 0.05f || isPowerSaveMode) {
             animate().cancel()
+            container.animate().cancel()
             pillRow.animate().cancel()
+            compactRow.animate().cancel()
+            expandedSection.animate().cancel()
+            compactRow.alpha = 1f
+            expandedSection.alpha = 1f
             pillRow.alpha = 1f
             pillRow.scaleX = 1f
             pillRow.scaleY = 1f
@@ -825,7 +834,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             pillRow.scaleY = 0.40f
             alpha = 1f
             render()
-            post {
+            val openRun = Runnable {
+                pendingOpenRunnable = null
+                if (!allowedVisible) return@Runnable
                 pillRow.pivotX = (pillRow.width / 2f).coerceAtLeast(dp(24).toFloat())
                 pillRow.pivotY = if (miniMode) 0f else (pillRow.height / 2f).coerceAtLeast(dp(16).toFloat())
                 pillRow.animate()
@@ -836,6 +847,8 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     .setInterpolator(SpringTokens.overshoot(springBouncePct, base = 0.35f, range = 0.65f))
                     .start()
             }
+            pendingOpenRunnable = openRun
+            post(openRun)
         }
     }
 
@@ -890,7 +903,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
 
     fun setMiniMode(mini: Boolean) {
         if (miniMode != mini) {
-            miniMode = true
+            miniMode = mini
             render()
         }
     }
@@ -1139,20 +1152,12 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         render()
         if (expanding) {
             val scale = SpringTokens.durationScale(romAnimScale, animSpeedPct, isPowerSaveMode)
-            val infoDur = (180L * scale).toLong().coerceAtLeast(0L)
             val ctrlDur = (210L * scale).toLong().coerceAtLeast(0L)
-            if (expandedInfoText.visibility == View.VISIBLE) {
-                expandedInfoText.animate().cancel()
-                expandedInfoText.alpha = 0f
-                expandedInfoText.animate().alpha(1f).setStartDelay((40L * scale).toLong()).setDuration(infoDur).setInterpolator(SpringTokens.EASE_OUT).start()
-            }
             controlsRow.animate().cancel()
-            controlsRow.alpha = 0f
             controlsRow.translationY = dp(8).toFloat()
             controlsRow.animate()
-                .alpha(1f)
                 .translationY(0f)
-                .setStartDelay((75L * scale).toLong())
+                .setStartDelay((55L * scale).toLong())
                 .setDuration(ctrlDur)
                 .setInterpolator(SpringTokens.EASE_OUT)
                 .start()
@@ -1395,17 +1400,20 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
         compactRow.visibility = View.VISIBLE
         container.minimumHeight = 0
+        val wasGone = visibility != View.VISIBLE
         visibility = View.VISIBLE
-        container.alpha = 1f
-        container.translationY = 0f
-        container.scaleX = 1f
-        container.scaleY = 1f
+        if (wasGone) {
+            container.alpha = 1f
+            container.translationY = 0f
+            container.scaleX = 1f
+            container.scaleY = 1f
+        }
         val card = cards[currentIndex]
         if (card !is NowBarCard.Charging && cards.none { it is NowBarCard.Charging }) {
             wasChargingActive = false
         }
 
-        val isSlimMini = !isExpanded && !isAodMode
+        val isSlimMini = miniMode && !isExpanded && !isAodMode
         val expandedWidthDp = (292 * maxWidthPct / 100f).toInt().coerceIn(210, 320)
         val miniWidthDp = when (miniSizeMode) {
             0 -> 144
@@ -1982,6 +1990,8 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
     }
 
+    private val activeSprings = java.util.WeakHashMap<View, MutableMap<String, androidx.dynamicanimation.animation.SpringAnimation>>()
+
     private fun springView(
         view: View,
         prop: androidx.dynamicanimation.animation.DynamicAnimation.ViewProperty,
@@ -1989,12 +1999,26 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         stiffness: Float = SpringTokens.DEFAULT_STIFFNESS,
         damping: Float = SpringTokens.DEFAULT_DAMPING
     ) {
+        if (isPowerSaveMode || romAnimScale <= 0.05f) {
+            runCatching { prop.setValue(view, target) }
+            return
+        }
         view.post {
-            val anim = androidx.dynamicanimation.animation.SpringAnimation(view, prop, target).apply {
-                spring.stiffness = stiffness
-                spring.dampingRatio = damping
+            try {
+                val key = prop.toString()
+                val map = activeSprings.getOrPut(view) { mutableMapOf() }
+                map.remove(key)?.cancel()
+                val sf = SpringTokens.speedFactor(animSpeedPct)
+                val scaledStiffness = (stiffness / (sf * sf)).coerceIn(80f, 1200f)
+                val anim = androidx.dynamicanimation.animation.SpringAnimation(view, prop, target).apply {
+                    spring.stiffness = scaledStiffness
+                    spring.dampingRatio = damping
+                }
+                map[key] = anim
+                anim.start()
+            } catch (_: Throwable) {
+                runCatching { prop.setValue(view, target) }
             }
-            anim.start()
         }
     }
 
