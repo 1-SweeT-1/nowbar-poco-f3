@@ -50,7 +50,6 @@ class NowBarModule : IXposedHookLoadPackage {
     private var cameraLockOverlay: android.widget.FrameLayout? = null
     private var cameraLockIcon: AppleFaceIdView? = null
     private var cameraStatusLabel: android.widget.TextView? = null
-    private var cameraRingView: View? = null
     private var cameraLockParams: WindowManager.LayoutParams? = null
     private var wasPrivacyLockedForCam = false
     private var lockIconMode = 0
@@ -1185,7 +1184,11 @@ private var hideInDnd = false
                             }
                         }.getOrNull()
                         val name = runCatching { dev?.name }.getOrNull().orEmpty().ifBlank { "Bluetooth" }
-                        showTransientSystemEvent("bt", "$name متصل", "", "bt")
+                        val bat = runCatching {
+                            dev?.javaClass?.getMethod("getBatteryLevel")?.invoke(dev) as? Int
+                        }.getOrNull()?.takeIf { it in 0..100 }
+                        val title = if (bat != null) "$name متصل · $bat%" else "$name متصل"
+                        showTransientSystemEvent("bt", title, "", "bt")
                     }
 
                     BluetoothDevice.ACTION_ACL_DISCONNECTED -> {
@@ -2016,7 +2019,6 @@ private var hideInDnd = false
             cameraLockOverlay = root
             cameraLockIcon = iconView
             cameraStatusLabel = null
-            cameraRingView = null
             cameraLockParams = lp
         }
     }
@@ -2038,24 +2040,6 @@ private var hideInDnd = false
         val icon = cameraLockIcon ?: return
         icon.showStatusText = faceIdShowLabel
         icon.statusText = if (faceIdShowLabel && !text.isNullOrBlank()) text else null
-    }
-
-    private fun triggerCameraRingPulse(colorHex: String) {
-        val ring = cameraRingView ?: return
-        (ring.background as? android.graphics.drawable.GradientDrawable)?.setStroke(
-            (3f * ring.resources.displayMetrics.density).toInt().coerceAtLeast(2),
-            android.graphics.Color.parseColor(colorHex)
-        )
-        ring.animate().cancel()
-        ring.scaleX = 0.70f
-        ring.scaleY = 0.70f
-        ring.alpha = 0.95f
-        ring.animate()
-            .scaleX(1.52f)
-            .scaleY(1.52f)
-            .alpha(0f)
-            .setDuration(700L)
-            .start()
     }
 
     private val hideCameraOverlayRunnable = Runnable {
@@ -2126,7 +2110,6 @@ private var hideInDnd = false
             lastFaceEvent = "result: SUCCESS"
             setCameraStatusLabel("تم الفتح")
             icon.setState(AppleFaceIdView.State.SUCCESS)
-            triggerCameraRingPulse("#34D17A")
             if (faceIdHaptics) overlay.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK)
             mainHandler.postDelayed(hideCameraOverlayRunnable, faceIdHideDs * 100L)
         } else {
@@ -2135,7 +2118,6 @@ private var hideInDnd = false
             lastBiometricSuccessMs = 0L
             setCameraStatusLabel("فشل التعرف")
             icon.setState(AppleFaceIdView.State.FAILURE)
-            triggerCameraRingPulse("#FF5A5F")
             if (faceIdHaptics) overlay.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
             mainHandler.postDelayed({
                 isShowingBiometricResult = false
@@ -2200,13 +2182,11 @@ private var hideInDnd = false
             "success" -> {
                 setCameraStatusLabel("تم الفتح")
                 icon.setState(AppleFaceIdView.State.SUCCESS)
-                triggerCameraRingPulse("#34D17A")
                 mainHandler.postDelayed(hideCameraOverlayRunnable, 1800L)
             }
             "failure" -> {
                 setCameraStatusLabel("فشل التعرف")
                 icon.setState(AppleFaceIdView.State.FAILURE)
-                triggerCameraRingPulse("#FF5A5F")
                 mainHandler.postDelayed(hideCameraOverlayRunnable, 1400L)
             }
             else -> {
@@ -2219,12 +2199,10 @@ private var hideInDnd = false
                 mainHandler.postDelayed({
                     setCameraStatusLabel("تم الفتح")
                     icon.setState(AppleFaceIdView.State.SUCCESS)
-                    triggerCameraRingPulse("#34D17A")
                 }, 1650L)
                 mainHandler.postDelayed({
                     setCameraStatusLabel("فشل التعرف")
                     icon.setState(AppleFaceIdView.State.FAILURE)
-                    triggerCameraRingPulse("#FF5A5F")
                 }, 2850L)
                 mainHandler.postDelayed(hideCameraOverlayRunnable, 4100L)
             }

@@ -1,8 +1,18 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.2.4`** on branch `main`
-- **`NowBarPillView.kt` (AOD Charging `C2+C3`)**:
+- Release: **`v1.3.0`** on branch `main`
+- **`NowBarModule.kt` (`v1.3.0`)**:
+  - **Bluetooth battery %**: `BluetoothDevice.ACTION_ACL_CONNECTED` now reads `getBatteryLevel()` via `runCatching` reflection and displays `"$name متصل · $bat%"` when in `0..100`.
+  - **Dead code cleanup**: removed unused `cameraRingView` field, `cameraRingView = null`, `triggerCameraRingPulse()`, and all 6 call sites.
+- **`NowBarPillView.kt` (`v1.3.0`)**:
+  - **Smart Priority + return to previous card**: priority order is now `Call (0) → Timer (1) → SystemEvent (2) → Media playing (3) → LiveApp (4) → Charging (5) → Media paused (6)`. Incoming cards only interrupt if priority is higher or equal, saving `previousCardId` so dismissing/ending Call or Timer restores the previous card.
+  - **AOD Pixel Shift**: `aodShiftRunnable` shifts `container` by ±2dp every `60_000L` ms strictly while `isAodMode && visibility == View.VISIBLE`, cancelled and reset to `(0, 0)` on exit/detach.
+- **Release R8 Build (`v1.3.0`)**:
+  - Added `app/proguard-rules.pro` with Xposed/hook/data keep rules.
+  - Enabled `isMinifyEnabled = true` (`isShrinkResources = false`) and `signingConfig = signingConfigs.getByName("debug")` on `release` in `app/build.gradle.kts` so the APK installs cleanly over existing builds without signature mismatch (`INTERNAL_IPC`).
+  - Updated `.github/workflows/build.yml` to build and upload both `NowBar-PocoF3-Debug-APK` and `NowBar-PocoF3-Release-APK`.
+- **`NowBarPillView.kt` (AOD Charging `C2+C3`, `v1.2.4`)**:
   - Added 3 color-coded AOD telemetry chips above the charging pill (`Watt` `#30D158`, `Volt` `#38BDF8`, `Temp` `#FBBF24` flipping automatically to `#FF453A` alert red at `>= 40°C`).
   - Added `createChargingRingDrawable(level, isHot)` thin progress ring around the `⚡` bolt inside the pure `#000000` AMOLED AOD charging pill.
 - **`NowBarModule.kt`**:

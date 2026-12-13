@@ -705,13 +705,15 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         visibility = View.GONE
     }
 
+    private var previousCardId: String? = null
+
     private fun cardPriority(card: NowBarCard): Int = when (card) {
         is NowBarCard.Call -> 0
-        is NowBarCard.Media -> if (card.isPlaying) 1 else 4
-        is NowBarCard.Charging -> 2
-        is NowBarCard.Timer -> 2
-        is NowBarCard.LiveApp -> 3
-        is NowBarCard.SystemEvent -> 5
+        is NowBarCard.Timer -> 1
+        is NowBarCard.SystemEvent -> 2
+        is NowBarCard.Media -> if (card.isPlaying) 3 else 6
+        is NowBarCard.LiveApp -> 4
+        is NowBarCard.Charging -> 5
     }
 
     private fun updateVerticalDots(total: Int, active: Int) {
@@ -741,7 +743,8 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     }
 
     fun updateCard(card: NowBarCard) {
-        val activeId = cards.getOrNull(currentIndex)?.id
+        val activeCard = cards.getOrNull(currentIndex)
+        val activeId = activeCard?.id
         val idx = cards.indexOfFirst { it.id == card.id }
         val isNew = idx < 0
         if (idx >= 0) {
@@ -750,7 +753,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             cards.add(card)
         }
         cards.sortBy { cardPriority(it) }
-        currentIndex = if (isNew && card !is NowBarCard.Charging) {
+        val shouldSwitch = isNew && (activeCard == null || cardPriority(card) <= cardPriority(activeCard))
+        currentIndex = if (shouldSwitch) {
+            if (activeId != null && activeId != card.id) previousCardId = activeId
             cards.indexOfFirst { it.id == card.id }.coerceAtLeast(0)
         } else if (activeId != null) {
             cards.indexOfFirst { it.id == activeId }.coerceAtLeast(0)
@@ -761,20 +766,45 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         if (isNew) onCardsChanged?.invoke()
     }
 
+    private fun restorePreviousCardIndex(activeWasRemoved: Boolean, activeId: String?) {
+        if (!activeWasRemoved && activeId != null) {
+            val keptIdx = cards.indexOfFirst { it.id == activeId }
+            if (keptIdx >= 0) {
+                currentIndex = keptIdx
+                return
+            }
+        }
+        val prevId = previousCardId
+        if (prevId != null) {
+            val prevIdx = cards.indexOfFirst { it.id == prevId }
+            previousCardId = null
+            if (prevIdx >= 0) {
+                currentIndex = prevIdx
+                return
+            }
+        }
+        currentIndex = if (currentIndex >= cards.size) 0 else currentIndex.coerceAtLeast(0)
+    }
+
     fun removeCard(id: String) {
+        val activeId = cards.getOrNull(currentIndex)?.id
         val removed = cards.removeAll { it.id == id }
-        if (currentIndex >= cards.size) currentIndex = 0
+        if (previousCardId == id) previousCardId = null
+        restorePreviousCardIndex(activeWasRemoved = activeId == id, activeId = activeId)
         render()
         if (removed) onCardsChanged?.invoke()
     }
 
     // Removes every card matching pred in one pass (one render, one onCardsChanged). Returns how many were removed.
     fun removeCardsWhere(pred: (NowBarCard) -> Boolean): Int {
+        val activeId = cards.getOrNull(currentIndex)?.id
         val before = cards.size
         cards.removeAll { pred(it) }
         val removed = before - cards.size
         if (removed == 0) return 0
-        if (currentIndex >= cards.size) currentIndex = 0
+        if (previousCardId != null && cards.none { it.id == previousCardId }) previousCardId = null
+        val activeRemoved = activeId != null && cards.none { it.id == activeId }
+        restorePreviousCardIndex(activeWasRemoved = activeRemoved, activeId = activeId)
         render()
         onCardsChanged?.invoke()
         return removed
@@ -1020,16 +1050,30 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         render()
     }
 
+    private var aodShiftStep = 0
+    private val aodShiftRunnable = object : Runnable {
+        override fun run() {
+            if (!isAodMode) return
+            if (visibility == View.VISIBLE) {
+                val offsets = intArrayOf(0, 1, 1, 0, -1, -1, -1, 0, 1)
+                val step = aodShiftStep++
+                val sx = offsets[step % offsets.size] * dp(2).toFloat()
+                val sy = offsets[(step + 2) % offsets.size] * dp(2).toFloat()
+                container.translationX = sx
+                container.translationY = sy
+            }
+            autoCollapseHandler.postDelayed(this, 60_000L)
+        }
+    }
+
     fun setAodMode(aod: Boolean) {
         if (isAodMode != aod) {
             isAodMode = aod
+            autoCollapseHandler.removeCallbacks(aodShiftRunnable)
             if (aod) {
                 isExpanded = false
                 alpha = 0.34f
-                val shiftX = (((System.currentTimeMillis() / 60_000L) % 5) - 2) * dp(2).toFloat()
-                val shiftY = (((System.currentTimeMillis() / 60_000L) % 3) - 1) * dp(2).toFloat()
-                container.translationX = shiftX
-                container.translationY = shiftY
+                aodShiftRunnable.run()
             } else {
                 alpha = 1f
                 container.translationX = 0f
@@ -2352,6 +2396,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     }
 
     override fun onDetachedFromWindow() {
+        autoCollapseHandler.removeCallbacks(aodShiftRunnable)
         autoCollapseHandler.removeCallbacksAndMessages(null)
         waveformView.setPlaying(false)
         super.onDetachedFromWindow()
