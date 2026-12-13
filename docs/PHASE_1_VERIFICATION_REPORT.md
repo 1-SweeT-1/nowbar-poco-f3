@@ -1,3 +1,5 @@
+> [DEPRECATED — أرشيف قديم لا يُعتمد في ترتيب المراحل أو نوع الروم]
+
 # Now Bar Verification & Phase Plan Report (Phase 1)
 
 ## 1. Codebase Verification Report
