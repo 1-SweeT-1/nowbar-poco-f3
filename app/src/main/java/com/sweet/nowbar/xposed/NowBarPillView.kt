@@ -42,7 +42,6 @@ import android.widget.SeekBar
 import android.widget.TextView
 import com.sweet.nowbar.model.NowBarActions
 import com.sweet.nowbar.model.NowBarCard
-import com.sweet.nowbar.xposed.components.MorphIslandView
 import kotlin.math.abs
 
 /**
@@ -167,9 +166,6 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         gravity = Gravity.CENTER_VERTICAL
         clipChildren = false
         clipToPadding = false
-    }
-    private val morphIslandView = MorphIslandView(context).apply {
-        visibility = View.GONE
     }
 
     private val splitPillIcon = android.widget.ImageView(context).apply {
@@ -566,7 +562,6 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
         pillRow.addView(container, LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT))
         pillRow.addView(splitPill, LinearLayout.LayoutParams(dp(32), dp(32)).apply { marginStart = dp(6) })
-        addView(morphIslandView, LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         addView(pillRow, mainLp)
 
         setOnTouchListener { _, event ->
@@ -743,66 +738,67 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         if (romAnimScale <= 0.05f || isPowerSaveMode) {
             animate().cancel()
             pillRow.animate().cancel()
-            morphIslandView.cancelAnimation()
             pillRow.alpha = 1f
+            pillRow.scaleX = 1f
+            pillRow.scaleY = 1f
             alpha = 1f
             render()
             return
         }
         val scale = SpringTokens.durationScale(romAnimScale, animSpeedPct)
-        val exitFadeMs = (SpringTokens.CONTENT_EXIT_MS * scale).toLong().coerceIn(40L, 140L)
-        val closeMs = ((if (quickAnim) 240L else SpringTokens.DROP_CLOSE_MS) * scale).toLong().coerceIn(140L, 560L)
-        val openMs = ((if (quickAnim) 210L else SpringTokens.DROP_OPEN_MS) * scale).toLong().coerceIn(130L, 500L)
-        val anchorX = (pillRow.x + container.left + container.width / 2f).takeIf { container.width > 0 } ?: (width / 2f)
-        val anchorY = (pillRow.y + container.top + container.height / 2f).takeIf { container.height > 0 } ?: (height / 2f)
-        morphIslandView.setAnchor(anchorX, anchorY)
-        pivotX = anchorX
-        pivotY = anchorY
+        val pinchMs = ((if (quickAnim) 90L else 130L) * scale).toLong().coerceIn(55L, 220L)
+        val absorbMs = ((if (quickAnim) 130L else 190L) * scale).toLong().coerceIn(80L, 320L)
+        val openMs = ((if (quickAnim) 200L else SpringTokens.DROP_OPEN_MS) * scale).toLong().coerceIn(120L, 480L)
+        pillRow.pivotX = (pillRow.width / 2f).coerceAtLeast(dp(24).toFloat())
+        pillRow.pivotY = if (miniMode) 0f else (pillRow.height / 2f).coerceAtLeast(dp(16).toFloat())
         if (!allowed) {
             animate().cancel()
             pillRow.animate().cancel()
-            val curW = container.width.toFloat().coerceAtLeast(dp(26).toFloat())
-            val curH = container.height.toFloat().coerceAtLeast(dp(26).toFloat())
-            val curR = if (isExpanded) dp(32).toFloat() else (curH / 2f)
-            morphIslandView.setIdleDotVisible(alwaysShowPill && !isAodMode)
-            // Fade interior content cleanly BEFORE the liquid droplet collapses into the camera.
+            // Stage 1: pinch horizontally with a slight vertical droplet stretch.
             pillRow.animate()
-                .alpha(0f)
-                .setDuration(exitFadeMs)
-                .setInterpolator(SpringTokens.EASE_OUT)
-                .start()
-            morphIslandView.playWaterDropClose(curW, curH, curR, closeMs) {
-                if (!allowedVisible) {
-                    pillRow.alpha = 1f
-                    alpha = 1f
-                    scaleX = 1f
-                    scaleY = 1f
-                    translationY = 0f
-                    render()
+                .scaleX(0.42f)
+                .scaleY(1.16f)
+                .alpha(0.92f)
+                .setDuration(pinchMs)
+                .setInterpolator(SpringTokens.EASE_DROP)
+                .withEndAction {
+                    if (allowedVisible) return@withEndAction
+                    // Stage 2: absorb smoothly into the center camera/pill anchor.
+                    pillRow.animate()
+                        .scaleX(0.14f)
+                        .scaleY(0.62f)
+                        .alpha(0f)
+                        .setDuration(absorbMs)
+                        .setInterpolator(SpringTokens.EASE_ACCEL_OUT)
+                        .withEndAction {
+                            if (!allowedVisible) {
+                                pillRow.alpha = 1f
+                                pillRow.scaleX = 1f
+                                pillRow.scaleY = 1f
+                                alpha = 1f
+                                render()
+                            }
+                        }
+                        .start()
                 }
-            }
+                .start()
         } else {
             animate().cancel()
             pillRow.animate().cancel()
             pillRow.alpha = 0f
+            pillRow.scaleX = 0.22f
+            pillRow.scaleY = 0.72f
             alpha = 1f
-            scaleX = 1f
-            scaleY = 1f
-            translationY = 0f
             render()
             post {
-                val targetW = container.width.toFloat().coerceAtLeast(dp(26).toFloat())
-                val targetH = container.height.toFloat().coerceAtLeast(dp(26).toFloat())
-                val targetR = if (isExpanded) dp(32).toFloat() else (targetH / 2f)
-                val openAx = (pillRow.x + container.left + container.width / 2f).takeIf { container.width > 0 } ?: (width / 2f)
-                val openAy = (pillRow.y + container.top + container.height / 2f).takeIf { container.height > 0 } ?: (height / 2f)
-                morphIslandView.setAnchor(openAx, openAy)
-                morphIslandView.playWaterDropOpen(targetW, targetH, targetR, openMs)
+                pillRow.pivotX = (pillRow.width / 2f).coerceAtLeast(dp(24).toFloat())
+                pillRow.pivotY = if (miniMode) 0f else (pillRow.height / 2f).coerceAtLeast(dp(16).toFloat())
                 pillRow.animate()
                     .alpha(1f)
-                    .setStartDelay((exitFadeMs * 0.6f).toLong())
+                    .scaleX(1f)
+                    .scaleY(1f)
                     .setDuration(openMs)
-                    .setInterpolator(SpringTokens.EASE_OUT)
+                    .setInterpolator(SpringTokens.overshoot(springBouncePct, base = 0.45f, range = 0.95f))
                     .start()
             }
         }
@@ -1309,25 +1305,11 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
         compactRow.visibility = View.VISIBLE
         container.minimumHeight = 0
-        val wasHidden = visibility != View.VISIBLE
         visibility = View.VISIBLE
-        if (wasHidden) {
-            container.alpha = 0f
-            TransitionManager.beginDelayedTransition(this, buildMorphTransition(isExpanded))
-            container.pivotX = (container.width / 2f).coerceAtLeast(dp(60).toFloat())
-            container.pivotY = 0f
-            container.translationY = -dp(3).toFloat()
-            container.scaleX = 0.72f
-            container.scaleY = 0.92f
-            container.animate()
-                .alpha(1f)
-                .translationY(0f)
-                .scaleX(1f)
-                .scaleY(1f)
-                .setDuration(280L)
-                .setInterpolator(SpringTokens.EASE_OUT)
-                .start()
-        }
+        container.alpha = 1f
+        container.translationY = 0f
+        container.scaleX = 1f
+        container.scaleY = 1f
         val card = cards[currentIndex]
         if (card !is NowBarCard.Charging && cards.none { it is NowBarCard.Charging }) {
             wasChargingActive = false
