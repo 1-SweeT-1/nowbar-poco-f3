@@ -144,6 +144,7 @@ private var hideInDnd = false
     private var lastChargingSig = ""
     private var lastChargingAodSig = ""
     private var lastIsAodScreen = false
+    private var lastAodDbg = ""
     private var moduleEnabled: Boolean
         get() = sModuleEnabled
         set(value) { sModuleEnabled = value }
@@ -1699,7 +1700,7 @@ private var hideInDnd = false
             android.provider.Settings.Secure.getInt(ctx.contentResolver, "doze_always_on", 1) == 1
         }.getOrDefault(true)
         val chargingAodActive = chargingOnAod && wasChargingPlugged && systemEvents && sysChargingEvents
-        val allowAodPeek = (aodPeek || chargingAodActive) && romAodOn && isAodScreen && !isBouncerShowing && view.getCardCount() > 0 && !temporarilyHidden
+        val allowAodPeek = ((aodPeek && romAodOn) || chargingAodActive) && isAodScreen && !isBouncerShowing && view.getCardCount() > 0 && !temporarilyHidden
 
         val hiddenForFg = !isKeyguardShowing && isTopAppMatchingCard(ctx, view)
         val hiddenForDnd = hideInDnd && ((ctx.getSystemService(android.app.NotificationManager::class.java)?.currentInterruptionFilter ?: 1) > 1)
@@ -1714,6 +1715,13 @@ private var hideInDnd = false
         val shouldShow = moduleEnabled && showCustomOverlay && !(hideInLandscape && isLandscape) &&
             (isRealLockScreen || allowAodPeek || isUnlockedStatusBar || isSmartUnlocked || isAlwaysIdlePill)
         lastShouldShow = shouldShow
+        if (isAodScreen || !displayOn) {
+            val dbg = "keyguard=$isKeyguardShowing displayOn=$displayOn state=$dispState dozing=$isDozing amt=$dozeAmount aod=$isAodScreen romAod=$romAodOn cards=${view.getCardCount()} plugged=$wasChargingPlugged chargeOnAod=$chargingOnAod tmpHidden=$temporarilyHidden bouncer=$isBouncerShowing show=$shouldShow"
+            if (dbg != lastAodDbg) {
+                lastAodDbg = dbg
+                XposedBridge.log("NowBar/AOD: $dbg")
+            }
+        }
         val isSmartPop = !isKeyguardShowing && SystemClock.elapsedRealtime() < smartPopUntilMs
         view.setAodMode(allowAodPeek && !isRealLockScreen)
         view.setMiniMode(!isKeyguardShowing && !isCardExpanded)
