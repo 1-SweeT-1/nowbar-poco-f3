@@ -1,5 +1,6 @@
 package com.sweet.nowbar.xposed
 
+import android.app.Notification
 import android.content.Context
 import android.service.notification.StatusBarNotification
 import android.view.View
@@ -55,14 +56,17 @@ object AxDynamicBarHooks {
             entryClass,
             object : XC_MethodHook() {
                 override fun beforeHookedMethod(param: MethodHookParam) {
-                    if (!hideLockDuplicates || allowedApps.isEmpty()) return
+                    if (!hideLockDuplicates) return
                     // Critical fix: NEVER hide original notifications when unlocked or when shade is open
                     if (!shouldHideOnClosedLockScreen()) return
                     val entry = param.args[0] ?: return
                     val sbn = runCatching {
                         XposedHelpers.getObjectField(entry, "mSbn") as? StatusBarNotification
                     }.getOrNull() ?: return
-                    if (allowedApps.contains(sbn.packageName)) {
+                    // Ongoing calls only: incoming calls carry a full-screen intent and must stay.
+                    val ongoingCall = sbn.notification.category == Notification.CATEGORY_CALL &&
+                        sbn.notification.fullScreenIntent == null
+                    if (ongoingCall || allowedApps.contains(sbn.packageName)) {
                         param.result = true
                     }
                 }
