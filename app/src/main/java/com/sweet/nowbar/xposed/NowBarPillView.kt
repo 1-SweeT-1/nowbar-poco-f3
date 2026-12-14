@@ -1081,6 +1081,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     .setInterpolator(SpringTokens.EASE_OUT)
                     .start()
             } else {
+                stopChargingPulse()
                 animate().cancel()
                 alpha = 1f
                 container.translationX = 0f
@@ -1855,9 +1856,37 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 artView.visibility = View.GONE
                 iconBadge.visibility = View.VISIBLE
                 val tempVal = Regex("""[\d.]+""").find(card.tempText)?.value?.toFloatOrNull() ?: 0f
+                val wattVal = Regex("""[\d.]+""").find(card.wattText)?.value?.toFloatOrNull() ?: 0f
+                val voltVal = Regex("""[\d.]+""").find(card.voltageText)?.value?.toFloatOrNull() ?: 0f
                 val isHot = tempVal >= 40f
+                val batColor = Color.parseColor(
+                    when {
+                        isHot -> "#FF453A"
+                        card.level < 20 -> "#FF453A"
+                        card.level < 50 -> "#FF9F0A"
+                        card.level < 80 -> "#30D158"
+                        else -> "#34D399"
+                    }
+                )
+                val wColor = Color.parseColor(
+                    when {
+                        wattVal >= 30f -> "#FACC15"
+                        wattVal >= 20f -> "#30D158"
+                        wattVal >= 10f -> "#38BDF8"
+                        else -> "#94A3B8"
+                    }
+                )
+                val vColor = Color.parseColor(if (voltVal >= 4.45f) "#F97316" else "#60A5FA")
+                val tColor = Color.parseColor(
+                    when {
+                        tempVal >= 40f -> "#FF453A"
+                        tempVal >= 37f -> "#FBBF24"
+                        tempVal >= 32f -> "#86EFAC"
+                        else -> "#67E8F9"
+                    }
+                )
                 if (isAodMode) {
-                    iconBadge.setImageDrawable(createChargingRingDrawable(card.level, isHot))
+                    iconBadge.setImageDrawable(createChargingRingDrawable(card.level, batColor))
                     iconBadge.layoutParams = (iconBadge.layoutParams as LinearLayout.LayoutParams).apply {
                         width = dp(34)
                         height = dp(34)
@@ -1865,18 +1894,32 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     setOdometerText(aodWattChip, card.wattText.ifBlank { "—" })
                     setOdometerText(aodVoltChip, card.voltageText.ifBlank { "—" })
                     setOdometerText(aodTempChip, card.tempText.ifBlank { "—" })
-                    val tColor = Color.parseColor(if (isHot) "#FF453A" else "#FBBF24")
-                    val tBg = Color.parseColor(if (isHot) "#1FFF453A" else "#14FBBF24")
-                    val tStroke = Color.parseColor(if (isHot) "#8CFF453A" else "#61FBBF24")
-                    aodTempChip.setTextColor(tColor)
-                    (aodTempChip.background as? GradientDrawable)?.apply {
-                        setColor(tBg)
-                        setStroke(dp(1), tStroke)
+                    applyAodChipColor(aodWattChip, wColor, isHot = false)
+                    applyAodChipColor(aodVoltChip, vColor, isHot = false)
+                    applyAodChipColor(aodTempChip, tColor, isHot = isHot)
+                    if (isHot && !lastAodWasHot) {
+                        runCatching {
+                            val d = dp(3).toFloat()
+                            android.animation.ObjectAnimator.ofFloat(aodTempChip, View.TRANSLATION_X, 0f, -d, d, -d * 0.6f, d * 0.6f, 0f).apply {
+                                duration = 380L
+                                start()
+                            }
+                        }
                     }
+                    lastAodWasHot = isHot
+                    val pulseDur = when {
+                        wattVal >= 30f -> 900L
+                        wattVal >= 20f -> 1350L
+                        wattVal >= 10f -> 2100L
+                        else -> 3200L
+                    }
+                    startChargingPulse(pulseDur)
                     aodMetricsRow.visibility = View.VISIBLE
                 } else {
+                    stopChargingPulse()
+                    lastAodWasHot = false
                     aodMetricsRow.visibility = View.GONE
-                    iconBadge.setImageDrawable(NowBarIcons.bolt())
+                    iconBadge.setImageDrawable(NowBarIcons.bolt(batColor))
                     iconBadge.layoutParams = (iconBadge.layoutParams as LinearLayout.LayoutParams).apply {
                         width = dp(24)
                         height = dp(24)
@@ -1887,13 +1930,13 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 quickPlayBtn.visibility = View.GONE
                 val radius = currentCornerRadiusPx(isExpanded)
                 if (isExpanded) {
-                    container.background = createPillBackground(true, Color.parseColor("#30D158"))
+                    container.background = createPillBackground(true, batColor)
                     mediaProgressBar.isEnabled = false
                     setProgressSmooth(card.level * 10)
                     mediaTimeText.text = "${card.level}%"
                     mediaProgressRow.visibility = View.VISIBLE
                 } else if (isAodMode) {
-                    val ringStroke = Color.parseColor(if (isHot) "#73FF453A" else "#6630D158")
+                    val ringStroke = (batColor and 0x00FFFFFF) or (0x88 shl 24)
                     container.background = GradientDrawable().apply {
                         setColor(Color.BLACK)
                         cornerRadius = radius
@@ -2375,8 +2418,49 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
     }
 
-    private fun createChargingRingDrawable(level: Int, isHot: Boolean): Drawable {
-        val ringColor = Color.parseColor(if (isHot) "#FF453A" else "#30D158")
+    private var chargingPulseAnim: android.animation.ObjectAnimator? = null
+    private var lastPulseDurMs = 0L
+    private var lastAodWasHot = false
+
+    private fun applyAodChipColor(chip: TextView, color: Int, isHot: Boolean) {
+        val rgb = color and 0x00FFFFFF
+        val bg = rgb or ((if (isHot) 0x2E else 0x1A) shl 24)
+        val stroke = rgb or ((if (isHot) 0x9E else 0x6B) shl 24)
+        chip.setTextColor(color)
+        (chip.background as? GradientDrawable)?.apply {
+            setColor(bg)
+            setStroke(dp(1), stroke)
+        }
+    }
+
+    private fun startChargingPulse(durationMs: Long) {
+        val scale = SpringTokens.durationScale(romAnimScale, animSpeedPct, isPowerSaveMode)
+        if (scale <= 0f) {
+            stopChargingPulse()
+            return
+        }
+        if (chargingPulseAnim?.isRunning == true && lastPulseDurMs == durationMs) return
+        stopChargingPulse()
+        lastPulseDurMs = durationMs
+        runCatching {
+            chargingPulseAnim = android.animation.ObjectAnimator.ofFloat(iconBadge, View.ALPHA, 0.72f, 1f).apply {
+                duration = durationMs
+                repeatMode = android.animation.ValueAnimator.REVERSE
+                repeatCount = android.animation.ValueAnimator.INFINITE
+                interpolator = SpringTokens.EASE_OUT
+                start()
+            }
+        }
+    }
+
+    private fun stopChargingPulse() {
+        chargingPulseAnim?.cancel()
+        chargingPulseAnim = null
+        lastPulseDurMs = 0L
+        iconBadge.alpha = 1f
+    }
+
+    private fun createChargingRingDrawable(level: Int, ringColor: Int): Drawable {
         val trackColor = Color.parseColor("#24FFFFFF")
         val bolt = NowBarIcons.bolt(ringColor)
         return object : Drawable() {
@@ -2453,6 +2537,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     }
 
     override fun onDetachedFromWindow() {
+        stopChargingPulse()
         autoCollapseHandler.removeCallbacks(aodShiftRunnable)
         autoCollapseHandler.removeCallbacksAndMessages(null)
         waveformView.setPlaying(false)

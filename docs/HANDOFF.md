@@ -1,7 +1,11 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.4.1`** on branch `main`
+- Release: **`v1.4.2`** on branch `main`
+- **Realistic AOD Charging Colors + Watt-Synced Pulse (`v1.4.2`)**:
+  - **`NowBarPillView.kt`**:
+    - Dynamic realistic semantic palette for AOD Charging `C2+C3`: Battery ring/border (`<20%` `#FF453A`, `20–49%` `#FF9F0A`, `50–79%` `#30D158`, `80–100%` `#34D399`), Watt (`<10W` `#94A3B8`, `10–19W` `#38BDF8`, `20–29W` `#30D158`, `30W+` `#FACC15`), Volt (`#60A5FA` / `>=4.45V` `#F97316`), Temp (`<32°C` `#67E8F9`, `32–36°C` `#86EFAC`, `37–39°C` `#FBBF24`, `>=40°C` `#FF453A`).
+    - Lightweight `startChargingPulse(durationMs)` synced to charging Watt (`900ms` turbo → `3200ms` slow) + single subtle thermal shake on `aodTempChip` when crossing `40°C`; cleanly stopped on exit/detach.
 - **AOD Charging Instant Show & ROM Text Hide (`v1.4.1`)**:
   - **`NowBarModule.kt`**:
     - Instant AOD charging trigger: lowered `dozeAmount` threshold from `0.5f` to `0.05f` when `chargingAodActive` (both in `setDozeAmountInternal` and `updateVisibility`) and treat `!displayOn && isKeyguardShowing && chargingAodActive` as AOD immediately.
