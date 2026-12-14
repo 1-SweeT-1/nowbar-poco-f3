@@ -1,7 +1,12 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.5.0`** on branch `main`
+- Release: **`v1.5.1`** on branch `main`
+- **Smart Horizontal Vault Banner Fix (`v1.5.1`)**:
+  - **`NowBarPillView.kt`**:
+    - Fixed `container.minimumWidth` sticking wide on collapse (now resets to `dp(96)` mini / `0`).
+    - Kept `expandedSection` visible (with `expandedInfoText = GONE`) inside horizontal banner mode so **every** card retains its smart controls: **Media (`⏮ ⏸ ⏭`)**, **WhatsApp/LiveApp (`رد` + quick replies + typing box)**, **OTP (`نسخ`)**, **Call/Timer/Charging actions**.
+    - Smart Marquee runs only when `compactSub.text.length > 26` while expanded.
 - **Optional Horizontal Vault Banner (`v1.5.0`)**:
   - Added `expand_style` (`0` = **النقطة (Pill)**, `1` = **بانر أفقي (Vault)**) across `NowBarModule.kt`, `NowBarPillView.kt`, and `MainActivity.kt` (under **الشكل والأحداث ← ثيم التطبيق والحركة**).
   - When `expandStyle == 1 && isExpanded && !isAodMode`, the pill expands horizontally into a sleek top banner (`88%` screen width) with live scrolling marquee subtitle (`isSelected = true` strictly while expanded, reset on collapse/detach) without dropping vertically over apps/games.

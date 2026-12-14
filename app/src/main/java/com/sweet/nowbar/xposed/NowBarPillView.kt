@@ -2140,12 +2140,16 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         if (isHorizontalBanner) {
             compactSub.visibility = View.VISIBLE
             compactSub.isSingleLine = true
-            compactSub.ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+            val longSub = (compactSub.text?.length ?: 0) > 26
+            compactSub.ellipsize = if (longSub) android.text.TextUtils.TruncateAt.MARQUEE else android.text.TextUtils.TruncateAt.END
             compactSub.marqueeRepeatLimit = -1
-            compactSub.isSelected = true
+            compactSub.isSelected = longSub
             container.minimumWidth = (resources.displayMetrics.widthPixels * 0.88f).toInt().coerceAtLeast(dp(260))
-            expandedSection.visibility = View.GONE
+            // Keep smart controls & reply box accessible inside horizontal banner mode.
+            expandedInfoText.visibility = View.GONE
+            expandedSection.visibility = View.VISIBLE
         } else {
+            container.minimumWidth = if (isSlimMini) dp(96) else 0
             compactSub.isSelected = false
             compactSub.ellipsize = android.text.TextUtils.TruncateAt.END
             if (isSlimMini || (miniMode && !isExpanded)) {
