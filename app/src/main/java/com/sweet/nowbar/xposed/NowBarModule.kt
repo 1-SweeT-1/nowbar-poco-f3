@@ -159,6 +159,7 @@ private var hideInDnd = false
     private var pillScaleCached = 1.0f
     private var pillThemeCached = 0
     private var expandStyle = 0
+    private var smartProfile = 0 // 0=normal, 1=gaming(hide), 2=night(dim), 3=work(banner+silent)
     private var testChargingActive = false
     private val testChargingDismissRunnable = Runnable {
         if (!testChargingActive) return@Runnable
@@ -841,6 +842,7 @@ private var hideInDnd = false
             pillScaleCached = prefs.getFloat("pill_scale", 1.0f).coerceIn(0.80f, 1.20f)
             pillThemeCached = prefs.getInt("pill_theme", 0).coerceIn(0, 3)
             expandStyle = prefs.getInt("expand_style", 0).coerceIn(0, 1)
+            smartProfile = prefs.getInt("smart_profile", 0).coerceIn(0, 3)
             maxWidthPct = prefs.getInt("max_width_pct", 100)
             maxTextLines = prefs.getInt("max_text_lines", 3)
             showAsNotch = prefs.getBoolean("show_as_notch", false)
@@ -1457,7 +1459,10 @@ private var hideInDnd = false
                         val glow = when {
                             pkg.contains("whatsapp") -> android.graphics.Color.parseColor("#25D366")
                             pkg.contains("telegram") -> android.graphics.Color.parseColor("#2AABEE")
-                            categoryTag == "delivery" -> android.graphics.Color.parseColor("#30D158")
+                            categoryTag == "maps" -> android.graphics.Color.parseColor("#34D399")
+                            categoryTag == "download" -> android.graphics.Color.parseColor("#38BDF8")
+                            categoryTag == "delivery" -> android.graphics.Color.parseColor("#FBBF24")
+                            categoryTag == "alarm" -> android.graphics.Color.parseColor("#A78BFA")
                             else -> android.graphics.Color.parseColor("#0A84FF")
                         }
                         view.triggerEdgeGlow(glow)
@@ -1607,8 +1612,12 @@ private var hideInDnd = false
                         pillThemeCached = intent.getIntExtra(NowBarActions.EXTRA_PILL_THEME, ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getInt("pill_theme", 0)).coerceIn(0, 3)
                         view.setPillTheme(pillThemeCached)
                         expandStyle = intent.getIntExtra("expand_style", ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getInt("expand_style", 0)).coerceIn(0, 1)
-                        ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).edit().putInt("expand_style", expandStyle).apply()
-                        view.setExpandStyle(expandStyle)
+                        smartProfile = intent.getIntExtra("smart_profile", ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getInt("smart_profile", 0)).coerceIn(0, 3)
+                        ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).edit()
+                            .putInt("expand_style", expandStyle)
+                            .putInt("smart_profile", smartProfile)
+                            .apply()
+                        view.setExpandStyle(if (smartProfile == 3) 1 else expandStyle)
                         view.setLockIconMode(lockIconMode)
                         view.setMiniSizeMode(miniSizeMode)
                         view.setAutoCollapseDelayMs(collapseDelaySec * 1000L)
@@ -1946,13 +1955,14 @@ private var hideInDnd = false
             (isCardExpanded || SystemClock.elapsedRealtime() < smartPeekUntilMs)
 
         val isAlwaysIdlePill = alwaysShowPill && !isKeyguardShowing && !isAodOrOff && !anyShadeOpen && !temporarilyHidden
-        val shouldShow = moduleEnabled && showCustomOverlay && !(hideInLandscape && isLandscape) &&
+        val shouldShow = moduleEnabled && showCustomOverlay && smartProfile != 1 && !(hideInLandscape && isLandscape) &&
             (isRealLockScreen || allowAodPeek || isUnlockedStatusBar || isSmartUnlocked || isAlwaysIdlePill)
         lastShouldShow = shouldShow
         lastHideReason = when {
             shouldShow -> "visible"
             !moduleEnabled -> "module disabled"
             !showCustomOverlay -> "overlay disabled"
+            smartProfile == 1 -> "smart profile: gaming"
             hideInLandscape && isLandscape -> "landscape"
             view.getCardCount() == 0 && !isAlwaysIdlePill -> "no cards"
             temporarilyHidden -> "dismissed (temporarilyHidden)"
@@ -1997,11 +2007,12 @@ private var hideInDnd = false
         view.setInvertTapActions(invertTapActions)
         view.setCollapseOnOutside(collapseOnOutside)
         view.setSplitPillEnabled(splitPillEnabled)
-        view.setPillHaptics(pillHaptics)
+        view.setPillHaptics(if (smartProfile == 3) false else pillHaptics)
         view.setLockPositionDrag(false)
         view.setPillScale(pillScaleCached)
         view.setPillTheme(pillThemeCached)
-        view.setExpandStyle(expandStyle)
+        view.setExpandStyle(if (smartProfile == 3) 1 else expandStyle)
+        view.setProfileDimAlpha(if (smartProfile == 2) 0.52f else 1f)
         if (!systemEvents || !sysChargingEvents) {
             view.removeCard("charging")
             wasChargingPlugged = false

@@ -459,16 +459,31 @@ class NowBarNotificationListener : NotificationListenerService() {
     private fun detectCategoryTag(pkg: String, text: String, maxProgress: Int): String {
         val p = pkg.lowercase()
         val t = text.lowercase()
+        if (p.contains("apps.maps") || p.contains("waze") ||
+            t.contains("اتجه") || t.contains("ملاحة") || t.contains("navigation")
+        ) {
+            return "maps"
+        }
         if (p.contains("uber") || p.contains("indrive") || p.contains("careem") ||
             p.contains("talabat") || p.contains("mrsool") || p.contains("bolt") ||
-            t.contains("في الطريق") || t.contains("الكابتن") || t.contains("arrive") || t.contains("delivery")
+            p.contains("didi") || p.contains("glovo") ||
+            t.contains("في الطريق") || t.contains("الكابتن") || t.contains("الدليفري") ||
+            t.contains("arrive") || t.contains("delivery")
         ) {
             return "delivery"
         }
-        if (maxProgress > 0 && (p.contains("chrome") || p.contains("idm") || p.contains("download") ||
-                p.contains("vending") || t.contains("download") || t.contains("تنزيل") || t.contains("تحميل"))
+        if (maxProgress > 0 && (p.contains("chrome") || p.contains("firefox") || p.contains("brave") ||
+                p.contains("telegram") || p.contains("idm") || p.contains("download") ||
+                p.contains("vending") || t.contains("download") || t.contains("uploading") ||
+                t.contains("تنزيل") || t.contains("تحميل"))
         ) {
             return "download"
+        }
+        if (p.contains("deskclock") || p.contains("calendar") ||
+            t.contains("alarm") || t.contains("منبّه") || t.contains("منبه") ||
+            t.contains("اجتماع") || t.contains("meeting") || t.contains("upcoming")
+        ) {
+            return "alarm"
         }
         return ""
     }

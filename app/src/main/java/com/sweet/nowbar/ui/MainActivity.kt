@@ -952,6 +952,18 @@ class MainActivity : AppCompatActivity() {
             }
         }
         tabAppearance.addView(expandStyleBtn)
+        val profileNames = arrayOf("عادي", "🎮 لعب (مخفي)", "🌙 ليل (خافت)", "💼 شغل (بانر صامت)")
+        val profileBtn = MaterialButton(this).apply {
+            val cur = prefs.getInt("smart_profile", 0).coerceIn(0, 3)
+            text = "بروفايل ذكي: ${profileNames[cur]}"
+            setOnClickListener {
+                val next = (prefs.getInt("smart_profile", 0) + 1) % profileNames.size
+                prefs.edit().putInt("smart_profile", next).apply()
+                text = "بروفايل ذكي: ${profileNames[next]}"
+                pushSettings()
+            }
+        }
+        tabAppearance.addView(profileBtn)
         tabAppearance.addView(quickAnimSwitch)
         tabAppearance.addView(glowBorderSwitch)
         makeIntSlider(tabAppearance, "ارتداد النابض (dynamicSpot Spring)", "spring_bounce", 0, 100, 55, "%")
@@ -1472,6 +1484,7 @@ class MainActivity : AppCompatActivity() {
             putExtra(NowBarActions.EXTRA_PILL_SCALE, prefs.getFloat("pill_scale", 1.0f))
             putExtra(NowBarActions.EXTRA_PILL_THEME, prefs.getInt("pill_theme", 0))
             putExtra("expand_style", prefs.getInt("expand_style", 0))
+            putExtra("smart_profile", prefs.getInt("smart_profile", 0))
             putExtra(NowBarActions.EXTRA_HOME_OFFSET_X, prefs.getInt("home_offset_x", 0))
             putExtra(NowBarActions.EXTRA_HOME_OFFSET_Y, prefs.getInt("home_offset_y", 0))
             putExtra(NowBarActions.EXTRA_EDGE_ROUNDING, prefs.getInt("edge_rounding", 100))

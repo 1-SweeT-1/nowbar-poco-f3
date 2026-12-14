@@ -1,7 +1,12 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.6.0`** on branch `main`
+- Release: **`v1.7.0`** on branch `main`
+- **Smart Categories + Smart Profiles + Horizontal Banner Polish (`v1.7.0`)**:
+  - **`NowBarNotificationListener.kt`**: expanded `detectCategoryTag()` for **`maps`** (`🧭` Google Maps/Waze), **`download`** (`⬇️` Chrome/Firefox/Brave/Telegram/Play Store/IDM), **`delivery`** (`🚗` Uber/InDrive/Careem/Talabat/Didi/Glovo/Bolt), and **`alarm`** (`⏰` DeskClock/Calendar/meetings).
+  - **`NowBarModule.kt`**: added `smart_profile` (`0` normal, `1` gaming=hide, `2` night=dim `0.52f`, `3` work=horizontal banner + muted haptics) and category-specific edge glow colors (`#34D399` maps, `#38BDF8` download, `#FBBF24` delivery, `#A78BFA` alarm).
+  - **`NowBarPillView.kt`**: added `maps`/`alarm` ongoing support + prefixes, `setProfileDimAlpha()`, and upgraded horizontal banner sizing (`92%` width, `60dp` min height, `14dp` padding).
+  - **`MainActivity.kt`**: added `بروفايل ذكي` selector inside **🎨 الشكل والأحداث ← ثيم التطبيق والحركة**.
 - **Stability & Audit Bug-Fix Release (`v1.6.0`)**:
   - **`app/proguard-rules.pro`**: fixed `com.sweet.nowbar.data.*` → `com.sweet.nowbar.model.*` and added `-keepclassmembers` for `MainActivity.isModuleActive()` so R8 release builds keep LSPosed active check intact.
   - **`NowBarModule.kt`**:

@@ -943,7 +943,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
 
     fun hasStatusBarOngoingCard(): Boolean = cards.any {
         it is NowBarCard.Call || it is NowBarCard.Timer || it is NowBarCard.Media ||
-            (it is NowBarCard.LiveApp && (it.maxProgress > 0 || it.categoryTag == "delivery" || it.categoryTag == "download"))
+            (it is NowBarCard.LiveApp && (it.maxProgress > 0 || it.categoryTag == "maps" || it.categoryTag == "delivery" || it.categoryTag == "download" || it.categoryTag == "alarm"))
     }
 
     fun setLockIconMode(mode: Int) {
@@ -1002,6 +1002,15 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     }
 
     private var expandStyle = 0
+    private var profileDimAlpha = 1f
+
+    fun setProfileDimAlpha(a: Float) {
+        val clamped = a.coerceIn(0.30f, 1f)
+        if (profileDimAlpha != clamped) {
+            profileDimAlpha = clamped
+            if (!isAodMode) alpha = profileDimAlpha
+        }
+    }
 
     fun setExpandStyle(style: Int) {
         val clamped = style.coerceIn(0, 1)
@@ -1094,7 +1103,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             } else {
                 stopChargingPulse()
                 animate().cancel()
-                alpha = 1f
+                alpha = profileDimAlpha
                 container.translationX = 0f
                 container.translationY = 0f
             }
@@ -2051,8 +2060,10 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 }
 
                 val prefix = when (card.categoryTag) {
+                    "maps" -> "🧭 "
                     "delivery" -> "🚗 "
                     "download" -> "⬇️ "
+                    "alarm" -> "⏰ "
                     else -> ""
                 }
                 compactTitle.text = if (maskBody) card.appName else "$prefix${card.title.ifBlank { card.appName }}"
@@ -2164,7 +2175,10 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             compactSub.ellipsize = if (longSub) android.text.TextUtils.TruncateAt.MARQUEE else android.text.TextUtils.TruncateAt.END
             compactSub.marqueeRepeatLimit = -1
             compactSub.isSelected = longSub
-            container.minimumWidth = (resources.displayMetrics.widthPixels * 0.88f).toInt().coerceAtLeast(dp(260))
+            // Sleek 3-Zone horizontal Vault banner sizing.
+            container.minimumWidth = (resources.displayMetrics.widthPixels * 0.92f).toInt().coerceAtLeast(dp(280))
+            container.minimumHeight = dp(60)
+            container.setPadding(dp(14), dp(10), dp(14), dp(10))
             // Keep smart controls & reply box accessible inside horizontal banner mode.
             expandedInfoText.visibility = View.GONE
             expandedSection.visibility = View.VISIBLE
