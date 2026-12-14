@@ -159,6 +159,18 @@ private var hideInDnd = false
     private var pillScaleCached = 1.0f
     private var pillThemeCached = 0
     private var expandStyle = 0
+    private var testChargingActive = false
+    private val testChargingDismissRunnable = Runnable {
+        if (!testChargingActive) return@Runnable
+        testChargingActive = false
+        val v = pillView ?: return@Runnable
+        if (!wasChargingPlugged) {
+            v.removeCard("charging")
+        } else {
+            lastChargingSig = ""
+        }
+        updateVisibility()
+    }
     private var showCustomOverlay = true
     private var lockX = 0
     private var lockY = 180
@@ -1140,6 +1152,14 @@ private var hideInDnd = false
                             isQsExpanded = false
                             isShadeWinExpanded = false
                         }
+                        if (intent.action == Intent.ACTION_SCREEN_OFF) {
+                            mainHandler.removeCallbacks(testChargingDismissRunnable)
+                            view.removeCardsWhere { it.id.startsWith("test_") }
+                            if (testChargingActive) {
+                                testChargingActive = false
+                                if (!wasChargingPlugged) view.removeCard("charging") else lastChargingSig = ""
+                            }
+                        }
                         if (intent.action == Intent.ACTION_SCREEN_ON) {
                             temporarilyHidden = false
                             lastChargingSig = ""
@@ -1607,6 +1627,8 @@ private var hideInDnd = false
 
                     NowBarActions.ACTION_TEST_CLEAR -> {
                         mainHandler.removeCallbacks(chargingFullDismissRunnable)
+                        mainHandler.removeCallbacks(testChargingDismissRunnable)
+                        testChargingActive = false
                         sysRuns.values.forEach { mainHandler.removeCallbacks(it) }
                         sysRuns.clear()
                         val n = view.removeCardsWhere { true }
@@ -1636,6 +1658,9 @@ private var hideInDnd = false
                             )
                         )
                         triggerSmartPeek(minSec = 10)
+                        testChargingActive = true
+                        mainHandler.removeCallbacks(testChargingDismissRunnable)
+                        mainHandler.postDelayed(testChargingDismissRunnable, 10_000L)
                         updateVisibility()
                         XposedBridge.log("NowBar/TEST: TEST_CHARGING pct=$pct fast=$fast")
                     }

@@ -1,7 +1,9 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.5.1`** on branch `main`
+- Release: **`v1.5.2`** on branch `main`
+- **Auto-Clear Test Cards (`v1.5.2`)**:
+  - **`NowBarModule.kt`**: `ACTION_TEST_CHARGING` now auto-dismisses after `10s` via `testChargingDismissRunnable` (restoring real charging if plugged in, otherwise removing `"charging"`), and `ACTION_SCREEN_OFF` clears all `test_*` cards and any active fake charging test card so test cards never linger on the Lock Screen.
 - **Smart Horizontal Vault Banner Fix (`v1.5.1`)**:
   - **`NowBarPillView.kt`**:
     - Fixed `container.minimumWidth` sticking wide on collapse (now resets to `dp(96)` mini / `0`).
