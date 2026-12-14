@@ -140,7 +140,7 @@ private var hideInDnd = false
     private var lastLpCutoutMode = Int.MIN_VALUE
     private var wasChargingPlugged = false
     private var chargingOnAod = true
-    private var hideRomChargingAod = false
+    private var hideRomChargingAod = true
     private var lastIndLog = ""
     private var lastChargingSig = ""
     private var lastChargingAodSig = ""
@@ -291,9 +291,10 @@ private var hideInDnd = false
                     object : XC_MethodHook() {
                         override fun afterHookedMethod(param: MethodHookParam) {
                             val amt = param.args[0] as? Float ?: 0f
-                            val wasHigh = dozeAmount > 0.5f
+                            val threshold = if (chargingOnAod && wasChargingPlugged) 0.05f else 0.5f
+                            val wasHigh = dozeAmount > threshold
                             dozeAmount = amt
-                            if (wasHigh != (amt > 0.5f)) {
+                            if (wasHigh != (amt > threshold)) {
                                 mainHandler.post { updateVisibility() }
                             }
                         }
@@ -628,22 +629,26 @@ private var hideInDnd = false
 
             val kitvName = "com.android.systemui.statusbar.phone.KeyguardIndicationTextView"
             if (XposedHelpers.findClassIfExists(kitvName, classLoader) != null) {
-                SafeHook.hookAllMethods(classLoader, kitvName, "switchIndication", object : XC_MethodHook() {
+                val indHideHook = object : XC_MethodHook() {
                     override fun beforeHookedMethod(param: MethodHookParam) {
-                        val cs = param.args.firstOrNull { it is CharSequence } as? CharSequence ?: return
-                        val indText = cs.toString()
+                        val idx = param.args.indexOfFirst { it is CharSequence }
+                        if (idx < 0) return
+                        val indText = (param.args[idx] as CharSequence).toString()
                         if (lastIsAodScreen && indText != lastIndLog) {
                             lastIndLog = indText
                             XposedBridge.log("NowBar/IND: [$indText]")
                         }
                         if (shouldHideRomChargingText(indText)) {
-                            val idx = param.args.indexOfFirst { it is CharSequence }
-                            if (idx >= 0) param.args[idx] = "" else param.result = null
+                            param.args[idx] = ""
                             return
                         }
-                        handleIndicationText(indText, param, true)
+                        if (param.method.name == "switchIndication") {
+                            handleIndicationText(indText, param, true)
+                        }
                     }
-                })
+                }
+                SafeHook.hookAllMethods(classLoader, kitvName, "switchIndication", indHideHook)
+                SafeHook.hookAllMethods(classLoader, kitvName, "setText", indHideHook)
                 faceHooksMatched++
             }
 
@@ -816,7 +821,7 @@ private var hideInDnd = false
             statusBarPill = prefs.getBoolean("status_bar_pill", true)
             aodPeek = prefs.getBoolean("aod_peek", false)
             chargingOnAod = prefs.getBoolean("charging_on_aod", true)
-            hideRomChargingAod = prefs.getBoolean("hide_rom_charging_aod", false)
+            hideRomChargingAod = prefs.getBoolean("hide_rom_charging_aod", true)
             homeOffsetX = prefs.getInt("home_offset_x", 0)
             homeOffsetY = prefs.getInt("home_offset_y", 0)
             edgeRounding = prefs.getInt("edge_rounding", 100)
@@ -1855,13 +1860,20 @@ private var hideInDnd = false
         view.setRomAnimScale(animScale)
     }
 
-    // Hides the ROM's own charging line on AOD, only while our charging card is actually visible.
+    // Hides the ROM's own charging line on AOD immediately when our AOD charging card is enabled.
+    private val romChargeRegex = Regex("""\b\d+(\.\d+)?\s*(w|ma|mv|°c|c)\b""", RegexOption.IGNORE_CASE)
     private fun shouldHideRomChargingText(txt: String): Boolean {
         if (!hideRomChargingAod || !chargingOnAod || !wasChargingPlugged || chargingFullDone) return false
-        if (!systemEvents || !sysChargingEvents || !lastIsAodScreen || !lastShouldShow) return false
+        if (!systemEvents || !sysChargingEvents) return false
+        val inAodNow = isDozing || dozeAmount > 0.05f || lastIsAodScreen
+        if (!inAodNow) return false
         val low = txt.lowercase()
         return low.contains("charging") || low.contains("charged") || low.contains("full in") ||
-            low.contains("until full") || txt.contains("شحن")
+            low.contains("until full") || low.contains("fast") || low.contains("rapid") ||
+            low.contains("turbo") || low.contains("watt") || low.contains("°c") ||
+            txt.contains("⚡") || txt.contains("شحن") || txt.contains("بطارية") ||
+            txt.contains("واط") || txt.contains("أمبير") || txt.contains("دقيقة") ||
+            txt.contains("ساعة") || txt.contains("متبقي") || romChargeRegex.containsMatchIn(low)
     }
 
     private fun updateVisibility() {
@@ -1883,13 +1895,14 @@ private var hideInDnd = false
         val displayOn = isDisplayInteractiveAndOn(ctx)
         val dm = ctx.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
         val dispState = dm?.getDisplay(Display.DEFAULT_DISPLAY)?.state ?: Display.STATE_ON
+        val chargingAodActive = chargingOnAod && wasChargingPlugged && systemEvents && sysChargingEvents && !chargingFullDone
+        val dozeThresh = if (chargingAodActive) 0.05f else 0.5f
         val isAodScreen = isKeyguardShowing && (
-            isDozing || dozeAmount > 0.5f ||
+            isDozing || dozeAmount > dozeThresh || (!displayOn && chargingAodActive) ||
                 dispState == Display.STATE_DOZE || dispState == Display.STATE_DOZE_SUSPEND
             )
         val isAodOrOff = !displayOn || isAodScreen
         lastIsAodScreen = isAodScreen
-        val chargingAodActive = chargingOnAod && wasChargingPlugged && systemEvents && sysChargingEvents && !chargingFullDone
         val allowAodPeek = chargingAodActive && isAodScreen && !isBouncerShowing && view.getCardCount() > 0 && !temporarilyHidden
 
         val hiddenForFg = !isKeyguardShowing && isTopAppMatchingCard(ctx, view)

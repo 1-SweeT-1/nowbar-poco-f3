@@ -1,7 +1,13 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.4.0`** on branch `main`
+- Release: **`v1.4.1`** on branch `main`
+- **AOD Charging Instant Show & ROM Text Hide (`v1.4.1`)**:
+  - **`NowBarModule.kt`**:
+    - Instant AOD charging trigger: lowered `dozeAmount` threshold from `0.5f` to `0.05f` when `chargingAodActive` (both in `setDozeAmountInternal` and `updateVisibility`) and treat `!displayOn && isKeyguardShowing && chargingAodActive` as AOD immediately.
+    - Fixed `shouldHideRomChargingText`: uses live AOD state (`isDozing || dozeAmount > 0.05f || lastIsAodScreen`) instead of stale `lastShouldShow`, expanded AR/EN/telemetry keywords + `romChargeRegex`, hooked both `switchIndication` and `setText` on `KeyguardIndicationTextView`, and defaulted `hideRomChargingAod` to `true`.
+  - **`NowBarPillView.kt`**:
+    - Smooth `0 → 0.34` fade-in (`220ms`) when entering AOD mode.
 - **DesignBookmark Motion + Companion App Polish (`v1.4.0`)**:
   - **`SpringTokens.kt`**: added damped-spring constants (`WIDTH 320/26`, `HEIGHT 240/22`, `LEADING 520/34`, `TRAILING 140/18`, `DIGIT 280/22`, `TOGGLE 320/18`), `EASE_WIDTH_LEAD` / `EASE_HEIGHT_TRAIL`, and lightweight `SpringState` + `stepSpring(...)`.
   - **`NowBarPillView.kt`**:

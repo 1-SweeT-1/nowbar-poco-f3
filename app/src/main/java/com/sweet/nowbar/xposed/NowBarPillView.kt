@@ -1072,9 +1072,16 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             autoCollapseHandler.removeCallbacks(aodShiftRunnable)
             if (aod) {
                 isExpanded = false
-                alpha = 0.34f
+                animate().cancel()
+                alpha = 0f
                 aodShiftRunnable.run()
+                animate()
+                    .alpha(0.34f)
+                    .setDuration(220L)
+                    .setInterpolator(SpringTokens.EASE_OUT)
+                    .start()
             } else {
+                animate().cancel()
                 alpha = 1f
                 container.translationX = 0f
                 container.translationY = 0f
