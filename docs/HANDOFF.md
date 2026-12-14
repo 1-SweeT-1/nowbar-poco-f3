@@ -1,7 +1,11 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.7.1`** on branch `main`
+- Release: **`v1.8.0`** on branch `main`
+- **Organized Notification / Category Controls (`v1.8.0`)**:
+  - Added single **`ما يظهر في الكبسولة`** accordion section in `MainActivity.kt` (under **🎨 الشكل والأحداث**) with quick presets (**`الكل`** / **`الأساسي`** / **`إخفاء الكل`**) and per-category ON/OFF + place cycle (**`الكل`** / **`القفل فقط`** / **`الرئيسية فقط`**) for all 7 categories: `calls`, `media`, `timer`, `charging`, `live`, `maps`, `download`.
+  - **`NowBarModule.kt`**: persists and broadcasts `cat_*` / `cat_*_place` prefs and forwards them to `NowBarPillView.setCategoryRules(...)` (with `💼 شغل` automatically filtering to `calls` / `timer` / `charging`).
+  - **`NowBarPillView.kt`**: filters active cards cleanly inside `render()` via `isCardAllowed(...)` with zero data loss when re-enabled.
 - **Fix Test Cards Lingering on Lock Screen (`v1.7.1`)**:
   - **`NowBarModule.kt`**: `ACTION_SCREEN_OFF` now clears `live_test_*` cards (from `sendTestCards()` `test_wa` / `test_tg` / `test_uber`) and the fake Spotify `"Starboy" / "The Weeknd"` media test card in addition to `test_*` and fake charging test cards.
 - **Smart Categories + Smart Profiles + Horizontal Banner Polish (`v1.7.0`)**:

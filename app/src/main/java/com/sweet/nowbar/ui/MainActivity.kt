@@ -969,6 +969,68 @@ class MainActivity : AppCompatActivity() {
         makeIntSlider(tabAppearance, "ارتداد النابض (dynamicSpot Spring)", "spring_bounce", 0, 100, 55, "%")
         makeIntSlider(tabAppearance, "سرعة الأنيميشن (Animation Speed)", "anim_speed_pct", 50, 150, 100, "%")
         makeIntSlider(tabAppearance, "أقصى عدد سطور للنص", "max_text_lines", 2, 8, 3, " سطور")
+        tabAppearance.addView(makeSection("ما يظهر في الكبسولة"))
+        val catSpecs = listOf(
+            Triple("calls", "📞 المكالمات", true),
+            Triple("media", "♫ الميديا والموسيقى", false),
+            Triple("timer", "⏱ التايمر والمنبّه", true),
+            Triple("charging", "⚡ الشحن", true),
+            Triple("live", "💬 الرسائل والإشعارات", false),
+            Triple("maps", "🧭 الخرائط والمشاوير", false),
+            Triple("download", "⬇️ التحميلات", false)
+        )
+        val placeNames = arrayOf("الكل", "القفل فقط", "الرئيسية فقط")
+        val catSwitches = mutableMapOf<String, MaterialSwitch>()
+        val quickRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(2), 0, dp(6))
+        }
+        fun applyCatPreset(mode: Int) {
+            val ed = prefs.edit()
+            for ((k, _, ess) in catSpecs) {
+                val en = when (mode) { 0 -> true; 1 -> ess; else -> false }
+                ed.putBoolean("cat_$k", en)
+                catSwitches[k]?.isChecked = en
+            }
+            ed.apply()
+            pushSettings()
+        }
+        listOf("الكل" to 0, "الأساسي" to 1, "إخفاء الكل" to 2).forEach { (lbl, m) ->
+            quickRow.addView(MaterialButton(this).apply {
+                text = lbl
+                textSize = 11f
+                layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                    marginEnd = if (m < 2) dp(4) else 0
+                }
+                setOnClickListener { applyCatPreset(m) }
+            })
+        }
+        tabAppearance.addView(quickRow)
+        for ((k, label, _) in catSpecs) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+            }
+            val sw = makeSwitch(label, "cat_$k", true).apply {
+                layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            catSwitches[k] = sw
+            val placeBtn = MaterialButton(this).apply {
+                val cur = prefs.getInt("cat_${k}_place", 0).coerceIn(0, 2)
+                text = placeNames[cur]
+                textSize = 10.5f
+                setPadding(dp(8), dp(2), dp(8), dp(2))
+                setOnClickListener {
+                    val next = (prefs.getInt("cat_${k}_place", 0) + 1) % placeNames.size
+                    prefs.edit().putInt("cat_${k}_place", next).apply()
+                    text = placeNames[next]
+                    pushSettings()
+                }
+            }
+            row.addView(sw)
+            row.addView(placeBtn)
+            tabAppearance.addView(row)
+        }
         tabAppearance.addView(makeSection("تخصيص زمن الاختفاء"))
         makeIntSlider(tabAppearance, "إخفاء الكبسولة الموسّعة تلقائياً", "collapse_delay_sec", 0, 30, 5, "") { v ->
             if (v == 0) "أبداً" else "${v}ث"
@@ -1485,6 +1547,10 @@ class MainActivity : AppCompatActivity() {
             putExtra(NowBarActions.EXTRA_PILL_THEME, prefs.getInt("pill_theme", 0))
             putExtra("expand_style", prefs.getInt("expand_style", 0))
             putExtra("smart_profile", prefs.getInt("smart_profile", 0))
+            for (k in arrayOf("calls", "media", "timer", "charging", "live", "maps", "download")) {
+                putExtra("cat_$k", prefs.getBoolean("cat_$k", true))
+                putExtra("cat_${k}_place", prefs.getInt("cat_${k}_place", 0))
+            }
             putExtra(NowBarActions.EXTRA_HOME_OFFSET_X, prefs.getInt("home_offset_x", 0))
             putExtra(NowBarActions.EXTRA_HOME_OFFSET_Y, prefs.getInt("home_offset_y", 0))
             putExtra(NowBarActions.EXTRA_EDGE_ROUNDING, prefs.getInt("edge_rounding", 100))

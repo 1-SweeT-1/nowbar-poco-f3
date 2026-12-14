@@ -160,6 +160,9 @@ private var hideInDnd = false
     private var pillThemeCached = 0
     private var expandStyle = 0
     private var smartProfile = 0 // 0=normal, 1=gaming(hide), 2=night(dim), 3=work(banner+silent)
+    private val catKeys = arrayOf("calls", "media", "timer", "charging", "live", "maps", "download")
+    private val catEnabledMap = mutableMapOf<String, Boolean>()
+    private val catPlaceMap = mutableMapOf<String, Int>()
     private var testChargingActive = false
     private val testChargingDismissRunnable = Runnable {
         if (!testChargingActive) return@Runnable
@@ -843,6 +846,10 @@ private var hideInDnd = false
             pillThemeCached = prefs.getInt("pill_theme", 0).coerceIn(0, 3)
             expandStyle = prefs.getInt("expand_style", 0).coerceIn(0, 1)
             smartProfile = prefs.getInt("smart_profile", 0).coerceIn(0, 3)
+            for (k in catKeys) {
+                catEnabledMap[k] = prefs.getBoolean("cat_$k", true)
+                catPlaceMap[k] = prefs.getInt("cat_${k}_place", 0).coerceIn(0, 2)
+            }
             maxWidthPct = prefs.getInt("max_width_pct", 100)
             maxTextLines = prefs.getInt("max_text_lines", 3)
             showAsNotch = prefs.getBoolean("show_as_notch", false)
@@ -1617,10 +1624,17 @@ private var hideInDnd = false
                         view.setPillTheme(pillThemeCached)
                         expandStyle = intent.getIntExtra("expand_style", ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getInt("expand_style", 0)).coerceIn(0, 1)
                         smartProfile = intent.getIntExtra("smart_profile", ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getInt("smart_profile", 0)).coerceIn(0, 3)
-                        ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).edit()
+                        val spEd = ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).edit()
                             .putInt("expand_style", expandStyle)
                             .putInt("smart_profile", smartProfile)
-                            .apply()
+                        for (k in catKeys) {
+                            val en = intent.getBooleanExtra("cat_$k", catEnabledMap[k] ?: true)
+                            val pl = intent.getIntExtra("cat_${k}_place", catPlaceMap[k] ?: 0).coerceIn(0, 2)
+                            catEnabledMap[k] = en
+                            catPlaceMap[k] = pl
+                            spEd.putBoolean("cat_$k", en).putInt("cat_${k}_place", pl)
+                        }
+                        spEd.apply()
                         view.setExpandStyle(if (smartProfile == 3) 1 else expandStyle)
                         view.setLockIconMode(lockIconMode)
                         view.setMiniSizeMode(miniSizeMode)
@@ -2017,6 +2031,7 @@ private var hideInDnd = false
         view.setPillTheme(pillThemeCached)
         view.setExpandStyle(if (smartProfile == 3) 1 else expandStyle)
         view.setProfileDimAlpha(if (smartProfile == 2) 0.52f else 1f)
+        view.setCategoryRules(catEnabledMap, catPlaceMap, isKeyguardShowing, smartProfile == 3)
         if (!systemEvents || !sysChargingEvents) {
             view.removeCard("charging")
             wasChargingPlugged = false

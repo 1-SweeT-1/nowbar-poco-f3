@@ -1003,6 +1003,51 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
 
     private var expandStyle = 0
     private var profileDimAlpha = 1f
+    private var catEnabled: Map<String, Boolean> = emptyMap()
+    private var catPlace: Map<String, Int> = emptyMap()
+    private var catOnLockScreen = false
+    private var catWorkMode = false
+
+    fun setCategoryRules(
+        enabled: Map<String, Boolean>,
+        place: Map<String, Int>,
+        onLock: Boolean,
+        workMode: Boolean
+    ) {
+        if (catEnabled == enabled && catPlace == place && catOnLockScreen == onLock && catWorkMode == workMode) return
+        catEnabled = enabled.toMap()
+        catPlace = place.toMap()
+        catOnLockScreen = onLock
+        catWorkMode = workMode
+        render()
+    }
+
+    private fun cardCategoryKey(card: NowBarCard): String = when (card) {
+        is NowBarCard.Call -> "calls"
+        is NowBarCard.Media -> "media"
+        is NowBarCard.Timer -> "timer"
+        is NowBarCard.Charging -> "charging"
+        is NowBarCard.LiveApp -> when (card.categoryTag) {
+            "maps", "delivery" -> "maps"
+            "download" -> "download"
+            "alarm" -> "timer"
+            else -> "live"
+        }
+        is NowBarCard.SystemEvent -> "system"
+    }
+
+    private fun isCardAllowed(card: NowBarCard): Boolean {
+        val key = cardCategoryKey(card)
+        if (key == "system") return true
+        if (catWorkMode && key !in setOf("calls", "timer", "charging")) return false
+        if (catEnabled[key] == false) return false
+        val place = catPlace[key] ?: 0 // 0=all, 1=lock only, 2=home only
+        return when (place) {
+            1 -> catOnLockScreen || isAodMode
+            2 -> !catOnLockScreen && !isAodMode
+            else -> true
+        }
+    }
 
     fun setProfileDimAlpha(a: Float) {
         val clamped = a.coerceIn(0.30f, 1f)
@@ -1580,6 +1625,19 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         if (isAodMode) {
             val charging = cards.indexOfFirst { it is NowBarCard.Charging }
             if (charging >= 0) currentIndex = charging
+        } else if (cards.isNotEmpty()) {
+            val cur = cards.getOrNull(currentIndex)
+            if (cur == null || !isCardAllowed(cur)) {
+                val nextAllowed = cards.indexOfFirst { isCardAllowed(it) }
+                if (nextAllowed >= 0) {
+                    currentIndex = nextAllowed
+                } else if (!alwaysShowPill) {
+                    waveformView.setPlaying(false)
+                    aodMetricsRow.visibility = View.GONE
+                    visibility = View.GONE
+                    return
+                }
+            }
         }
         if (cards.isEmpty()) {
             waveformView.setPlaying(false)
