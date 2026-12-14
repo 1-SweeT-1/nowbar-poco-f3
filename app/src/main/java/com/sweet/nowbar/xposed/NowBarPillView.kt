@@ -1858,7 +1858,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 val tempVal = Regex("""[\d.]+""").find(card.tempText)?.value?.toFloatOrNull() ?: 0f
                 val wattVal = Regex("""[\d.]+""").find(card.wattText)?.value?.toFloatOrNull() ?: 0f
                 val voltVal = Regex("""[\d.]+""").find(card.voltageText)?.value?.toFloatOrNull() ?: 0f
-                val isHot = tempVal >= 40f
+                val isHot = tempVal >= 42f
                 val batColor = Color.parseColor(
                     when {
                         isHot -> "#FF453A"
@@ -1879,7 +1879,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 val vColor = Color.parseColor(if (voltVal >= 4.45f) "#F97316" else "#60A5FA")
                 val tColor = Color.parseColor(
                     when {
-                        tempVal >= 40f -> "#FF453A"
+                        tempVal >= 42f -> "#FF453A"
                         tempVal >= 37f -> "#FBBF24"
                         tempVal >= 32f -> "#86EFAC"
                         else -> "#67E8F9"
