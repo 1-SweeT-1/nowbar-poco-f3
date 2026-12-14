@@ -2434,8 +2434,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     }
 
     private fun startChargingPulse(durationMs: Long) {
-        val scale = SpringTokens.durationScale(romAnimScale, animSpeedPct, isPowerSaveMode)
-        if (scale <= 0f) {
+        if (romAnimScale <= 0.05f) {
             stopChargingPulse()
             return
         }
@@ -2443,11 +2442,14 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         stopChargingPulse()
         lastPulseDurMs = durationMs
         runCatching {
-            chargingPulseAnim = android.animation.ObjectAnimator.ofFloat(iconBadge, View.ALPHA, 0.72f, 1f).apply {
+            val a = android.animation.PropertyValuesHolder.ofFloat(View.ALPHA, 0.38f, 1f)
+            val sx = android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, 0.90f, 1.12f)
+            val sy = android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, 0.90f, 1.12f)
+            chargingPulseAnim = android.animation.ObjectAnimator.ofPropertyValuesHolder(iconBadge, a, sx, sy).apply {
                 duration = durationMs
                 repeatMode = android.animation.ValueAnimator.REVERSE
                 repeatCount = android.animation.ValueAnimator.INFINITE
-                interpolator = SpringTokens.EASE_OUT
+                interpolator = android.view.animation.AccelerateDecelerateInterpolator()
                 start()
             }
         }
@@ -2458,6 +2460,8 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         chargingPulseAnim = null
         lastPulseDurMs = 0L
         iconBadge.alpha = 1f
+        iconBadge.scaleX = 1f
+        iconBadge.scaleY = 1f
     }
 
     private fun createChargingRingDrawable(level: Int, ringColor: Int): Drawable {

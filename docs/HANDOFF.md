@@ -1,11 +1,11 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.4.3`** on branch `main`
-- **Realistic AOD Charging Colors + Watt-Synced Pulse (`v1.4.2` / `v1.4.3`)**:
+- Release: **`v1.4.4`** on branch `main`
+- **Realistic AOD Charging Colors + Visible Watt-Synced Pulse (`v1.4.2`–`v1.4.4`)**:
   - **`NowBarPillView.kt`**:
     - Dynamic realistic semantic palette for AOD Charging `C2+C3`: Battery ring/border (`<20%` `#FF453A`, `20–49%` `#FF9F0A`, `50–79%` `#30D158`, `80–100%` `#34D399`), Watt (`<10W` `#94A3B8`, `10–19W` `#38BDF8`, `20–29W` `#30D158`, `30W+` `#FACC15`), Volt (`#60A5FA` / `>=4.45V` `#F97316`), Temp (`<32°C` `#67E8F9`, `32–36°C` `#86EFAC`, `37–41°C` `#FBBF24`, `>=42°C` `#FF453A`).
-    - Lightweight `startChargingPulse(durationMs)` synced to charging Watt (`900ms` turbo → `3200ms` slow) + single subtle thermal shake on `aodTempChip` when crossing `42°C`; cleanly stopped on exit/detach.
+    - Upgraded `startChargingPulse(durationMs)` to `PropertyValuesHolder` (`ALPHA 0.38..1f` + `SCALE_X/Y 0.90..1.12f` with `AccelerateDecelerateInterpolator`) so the breathing pulse is clearly visible even at dimmed AOD alpha (`0.34f`); resets alpha & scale cleanly on exit/detach.
 - **AOD Charging Instant Show & ROM Text Hide (`v1.4.1`)**:
   - **`NowBarModule.kt`**:
     - Instant AOD charging trigger: lowered `dozeAmount` threshold from `0.5f` to `0.05f` when `chargingAodActive` (both in `setDozeAmountInternal` and `updateVisibility`) and treat `!displayOn && isKeyguardShowing && chargingAodActive` as AOD immediately.
