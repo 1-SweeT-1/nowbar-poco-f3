@@ -1,7 +1,9 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.7.0`** on branch `main`
+- Release: **`v1.7.1`** on branch `main`
+- **Fix Test Cards Lingering on Lock Screen (`v1.7.1`)**:
+  - **`NowBarModule.kt`**: `ACTION_SCREEN_OFF` now clears `live_test_*` cards (from `sendTestCards()` `test_wa` / `test_tg` / `test_uber`) and the fake Spotify `"Starboy" / "The Weeknd"` media test card in addition to `test_*` and fake charging test cards.
 - **Smart Categories + Smart Profiles + Horizontal Banner Polish (`v1.7.0`)**:
   - **`NowBarNotificationListener.kt`**: expanded `detectCategoryTag()` for **`maps`** (`🧭` Google Maps/Waze), **`download`** (`⬇️` Chrome/Firefox/Brave/Telegram/Play Store/IDM), **`delivery`** (`🚗` Uber/InDrive/Careem/Talabat/Didi/Glovo/Bolt), and **`alarm`** (`⏰` DeskClock/Calendar/meetings).
   - **`NowBarModule.kt`**: added `smart_profile` (`0` normal, `1` gaming=hide, `2` night=dim `0.52f`, `3` work=horizontal banner + muted haptics) and category-specific edge glow colors (`#34D399` maps, `#38BDF8` download, `#FBBF24` delivery, `#A78BFA` alarm).

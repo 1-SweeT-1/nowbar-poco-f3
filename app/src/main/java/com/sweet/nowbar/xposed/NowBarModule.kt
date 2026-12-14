@@ -1157,7 +1157,11 @@ private var hideInDnd = false
                         }
                         if (intent.action == Intent.ACTION_SCREEN_OFF) {
                             mainHandler.removeCallbacks(testChargingDismissRunnable)
-                            view.removeCardsWhere { it.id.startsWith("test_") }
+                            view.removeCardsWhere {
+                                it.id.startsWith("test_") ||
+                                    it.id.startsWith("live_test_") ||
+                                    (it is NowBarCard.Media && it.title == "Starboy" && it.artist == "The Weeknd")
+                            }
                             if (testChargingActive) {
                                 testChargingActive = false
                                 if (!wasChargingPlugged) view.removeCard("charging") else lastChargingSig = ""
