@@ -1,7 +1,20 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.5.2`** on branch `main`
+- Release: **`v1.6.0`** on branch `main`
+- **Stability & Audit Bug-Fix Release (`v1.6.0`)**:
+  - **`app/proguard-rules.pro`**: fixed `com.sweet.nowbar.data.*` → `com.sweet.nowbar.model.*` and added `-keepclassmembers` for `MainActivity.isModuleActive()` so R8 release builds keep LSPosed active check intact.
+  - **`NowBarModule.kt`**:
+    - Guarded `handleLoadPackage` with `lpparam.processName == "com.android.systemui"`.
+    - Updated `pillScaleCached` / `pillThemeCached` in `ACTION_SETTINGS_CHANGED` so `updateVisibility()` stops reverting them.
+    - Read `show_as_notch` from prefs/intent instead of hardcoding `true`.
+    - Fixed IME lift condition to `isKeyguardShowing || (!statusBarPill && !homeTop)`.
+    - Guarded `sysReceiver` with `if (!moduleEnabled && intent.action != Intent.ACTION_SCREEN_OFF) return`.
+  - **`NowBarPillView.kt`**:
+    - Fixed `setPillTheme`, `setUseMonetAccent`, and `setAppearancePrefs` to store passed arguments.
+    - Tracked & cancelled `replySuccessRunnable`, `replyCloseRunnable`, `glowClearRunnable`, `progressAnimator`, and `pendingOpenRunnable` cleanly in `closeReplyBox()` / `onDetachedFromWindow()`; enforced `if (!glowBorderEnabled) return` in `triggerEdgeGlow`.
+    - Fixed RTL/LTR pull direction in `animateSatelliteSwap()`, `lockIconMode == 2` in-card lock icon visibility, and restored `container.minimumWidth` for `maxWidthPct` / `232dp`.
+  - **`MainActivity.kt`**: `resetBtn` now clears all preference keys (`prefs.edit().clear().apply()`) and calls `pushSettings()` before `recreate()`.
 - **Auto-Clear Test Cards (`v1.5.2`)**:
   - **`NowBarModule.kt`**: `ACTION_TEST_CHARGING` now auto-dismisses after `10s` via `testChargingDismissRunnable` (restoring real charging if plugged in, otherwise removing `"charging"`), and `ACTION_SCREEN_OFF` clears all `test_*` cards and any active fake charging test card so test cards never linger on the Lock Screen.
 - **Smart Horizontal Vault Banner Fix (`v1.5.1`)**:

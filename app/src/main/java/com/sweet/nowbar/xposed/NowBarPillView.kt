@@ -1012,15 +1012,16 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     }
 
     fun setPillTheme(theme: Int) {
-        if (pillTheme != theme) {
-            pillTheme = 0
+        val clamped = theme.coerceIn(0, 3)
+        if (pillTheme != clamped) {
+            pillTheme = clamped
             render()
         }
     }
 
     fun setUseMonetAccent(enabled: Boolean) {
         if (useMonetAccent != enabled) {
-            useMonetAccent = false
+            useMonetAccent = enabled
             render()
         }
     }
@@ -1121,23 +1122,28 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     }
 
     private var glowColor: Int = 0
+    private val glowClearRunnable = Runnable {
+        glowColor = 0
+        render()
+    }
+    private var progressAnimator: ObjectAnimator? = null
 
     fun triggerEdgeGlow(color: Int) {
+        if (!glowBorderEnabled) return
+        autoCollapseHandler.removeCallbacks(glowClearRunnable)
         glowColor = color
         render()
-        autoCollapseHandler.postDelayed({
-            glowColor = 0
-            render()
-        }, 950L)
+        autoCollapseHandler.postDelayed(glowClearRunnable, 950L)
     }
 
     private fun setProgressSmooth(target: Int) {
         val clamped = target.coerceIn(0, 1000)
+        progressAnimator?.cancel()
         if (abs(mediaProgressBar.progress - clamped) < 8) {
             mediaProgressBar.progress = clamped
             return
         }
-        ObjectAnimator.ofInt(mediaProgressBar, "progress", mediaProgressBar.progress, clamped).apply {
+        progressAnimator = ObjectAnimator.ofInt(mediaProgressBar, "progress", mediaProgressBar.progress, clamped).apply {
             duration = 280L
             interpolator = SpringTokens.EASE_OUT
             start()
@@ -1173,9 +1179,9 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         edgeRoundingPct = newEdge
         maxWidthPct = newWidth
         expandedInfoText.maxLines = newLines
-        showAsNotch = true
+        showAsNotch = notch
         quickAnim = quick
-        autoColor = false
+        autoColor = autoCol
         springBouncePct = bouncePct.coerceIn(0, 100)
         animSpeedPct = speedPct.coerceIn(50, 150)
         glowBorderEnabled = glowBorder
@@ -1331,7 +1337,19 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }.onFailure { tv.text = newText }
     }
 
+    private val replySuccessRunnable = Runnable {
+        replySendBtn.showSuccess(autoResetAfterMs = 900L)
+    }
+    private val replyCloseRunnable = Runnable {
+        replySendBtn.reset()
+        replySendBtn.isEnabled = true
+        closeReplyBox()
+        scheduleAutoCollapseIfExpanded()
+    }
+
     fun closeReplyBox() {
+        replyInput.removeCallbacks(replySuccessRunnable)
+        replyInput.removeCallbacks(replyCloseRunnable)
         if (replyRow.visibility == View.VISIBLE || quickRepliesRow.visibility == View.VISIBLE) {
             replyRow.visibility = View.GONE
             quickRepliesRow.visibility = View.GONE
@@ -1347,21 +1365,16 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
 
     private fun dispatchReply(notifKey: String, txt: String) {
         if (txt.isEmpty() || replySendBtn.getState() != LoadingSuccessPillView.State.IDLE) return
+        replyInput.removeCallbacks(replySuccessRunnable)
+        replyInput.removeCallbacks(replyCloseRunnable)
         replySendBtn.isEnabled = false
         replySendBtn.startLoading()
         context.sendBroadcast(Intent(NowBarActions.ACTION_REPLY_LIVE_APP).apply {
             putExtra(NowBarActions.EXTRA_NOTIF_KEY, notifKey)
             putExtra(NowBarActions.EXTRA_REPLY_TEXT, txt)
         })
-        replyInput.postDelayed({
-            replySendBtn.showSuccess(autoResetAfterMs = 900L)
-        }, 280L)
-        replyInput.postDelayed({
-            replySendBtn.reset()
-            replySendBtn.isEnabled = true
-            closeReplyBox()
-            scheduleAutoCollapseIfExpanded()
-        }, 1050L)
+        replyInput.postDelayed(replySuccessRunnable, 280L)
+        replyInput.postDelayed(replyCloseRunnable, 1050L)
     }
 
     private fun openReplyBox(notifKey: String) {
@@ -1425,7 +1438,14 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         compactRow.animate().cancel()
         container.animate().cancel()
 
-        val pullDist = if (dot === splitPill2) -dp(74).toFloat() else -dp(36).toFloat()
+        val isRtl = layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val pullSign = if (dot === splitPill2) {
+            if (isRtl) 1f else -1f
+        } else {
+            if (isRtl) -1f else 1f
+        }
+        val pullDist = pullSign * if (dot === splitPill2) dp(74).toFloat() else dp(36).toFloat()
+        val dirShift = if (isRtl) -shift else shift
         dot.animate()
             .translationX(pullDist)
             .scaleX(0.75f)
@@ -1441,14 +1461,14 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             .setInterpolator(SpringTokens.EASE_OUT)
             .start()
         compactRow.animate()
-            .translationX(shift)
+            .translationX(dirShift)
             .alpha(0f)
             .setDuration(outMs)
             .setInterpolator(SpringTokens.EASE_OUT)
             .withEndAction {
                 currentIndex = targetIndex.coerceIn(0, (cards.size - 1).coerceAtLeast(0))
                 render()
-                compactRow.translationX = -shift
+                compactRow.translationX = -dirShift
                 compactRow.alpha = 0f
                 compactRow.animate()
                     .translationX(0f)
@@ -1462,7 +1482,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                     .setDuration(inMs)
                     .setInterpolator(SpringTokens.overshoot(springBouncePct, base = 0.35f, range = 0.65f))
                     .start()
-                dot.translationX = dp(10).toFloat()
+                dot.translationX = -pullSign * dp(10).toFloat()
                 dot.scaleX = 0.55f
                 dot.scaleY = 0.55f
                 dot.alpha = 0f
@@ -2024,7 +2044,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
                 quickPlayBtn.visibility = View.GONE
                 val hideForSmartPrivacy = smartPrivacyEnabled && smartPrivacyApps.contains(card.packageName)
                 val maskBody = isPrivacyLocked || hideForSmartPrivacy
-                val showLockInCard = lockIconMode == 1 && (isPrivacyLocked || unlockAnimActive) && !isSlimMini
+                val showLockInCard = (lockIconMode == 1 || lockIconMode == 2) && (isPrivacyLocked || unlockAnimActive) && !isSlimMini
                 privacyLockIcon.visibility = if (showLockInCard) View.VISIBLE else View.GONE
                 if (showLockInCard && isPrivacyLocked && !unlockAnimActive) {
                     privacyLockIcon.setState(AppleFaceIdView.State.LOCKED)
@@ -2149,7 +2169,8 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             expandedInfoText.visibility = View.GONE
             expandedSection.visibility = View.VISIBLE
         } else {
-            container.minimumWidth = if (isSlimMini) dp(96) else 0
+            // Keep maxWidthPct / collapsed 232dp intact for normal pill mode.
+            container.minimumWidth = dp(if (isExpanded) expandedWidthDp else if (isSlimMini) 96 else 232)
             compactSub.isSelected = false
             compactSub.ellipsize = android.text.TextUtils.TruncateAt.END
             if (isSlimMini || (miniMode && !isExpanded)) {
@@ -2570,7 +2591,14 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     override fun onDetachedFromWindow() {
         compactSub.isSelected = false
         stopChargingPulse()
+        progressAnimator?.cancel()
+        progressAnimator = null
+        pendingOpenRunnable?.let { removeCallbacks(it) }
+        pendingOpenRunnable = null
+        replyInput.removeCallbacks(replySuccessRunnable)
+        replyInput.removeCallbacks(replyCloseRunnable)
         autoCollapseHandler.removeCallbacks(aodShiftRunnable)
+        autoCollapseHandler.removeCallbacks(glowClearRunnable)
         autoCollapseHandler.removeCallbacksAndMessages(null)
         waveformView.setPlaying(false)
         super.onDetachedFromWindow()

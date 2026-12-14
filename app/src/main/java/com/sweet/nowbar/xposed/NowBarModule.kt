@@ -221,7 +221,7 @@ private var hideInDnd = false
             }
             return
         }
-        if (lpparam.packageName != "com.android.systemui") return
+        if (lpparam.packageName != "com.android.systemui" || lpparam.processName != "com.android.systemui") return
         XposedBridge.log("NowBar: Loaded inside com.android.systemui")
 
         AxDynamicBarHooks.install(
@@ -843,7 +843,7 @@ private var hideInDnd = false
             expandStyle = prefs.getInt("expand_style", 0).coerceIn(0, 1)
             maxWidthPct = prefs.getInt("max_width_pct", 100)
             maxTextLines = prefs.getInt("max_text_lines", 3)
-            showAsNotch = true
+            showAsNotch = prefs.getBoolean("show_as_notch", false)
             quickAnim = prefs.getBoolean("quick_anim", false)
             springBouncePct = prefs.getInt("spring_bounce", 55)
             animSpeedPct = prefs.getInt("anim_speed_pct", 100)
@@ -908,7 +908,7 @@ private var hideInDnd = false
                             } else 0
                             val fallbackLift = (context.resources.displayMetrics.heightPixels * 0.39f).toInt()
                             val targetY = if (imeBottom > 0) imeBottom + (14 * context.resources.displayMetrics.density).toInt() else fallbackLift
-                            val isBottom = isKeyguardShowing || !homeTop
+                            val isBottom = isKeyguardShowing || (!statusBarPill && !homeTop)
                             if (isBottom) {
                                 lp.y = maxOf(lp.y, targetY)
                             }
@@ -933,7 +933,7 @@ private var hideInDnd = false
                             if (imeBottom > 0) {
                                 wasImeVisible = true
                                 val lp = windowParams
-                                val isBottom = isKeyguardShowing || !homeTop
+                                val isBottom = isKeyguardShowing || (!statusBarPill && !homeTop)
                                 if (lp != null && isBottom) {
                                     val desiredY = imeBottom + (14 * v.resources.displayMetrics.density).toInt()
                                     if (lp.y != desiredY) {
@@ -1135,6 +1135,7 @@ private var hideInDnd = false
             override fun onReceive(ctx: Context, intent: Intent) {
                 try {
                     val view = pillView ?: return
+                    if (!moduleEnabled && intent.action != Intent.ACTION_SCREEN_OFF) return
                     when (intent.action) {
                     Intent.ACTION_SCREEN_ON,
                     Intent.ACTION_SCREEN_OFF,
@@ -1495,7 +1496,7 @@ private var hideInDnd = false
                         edgeRounding = intent.getIntExtra(NowBarActions.EXTRA_EDGE_ROUNDING, edgeRounding)
                         maxWidthPct = intent.getIntExtra(NowBarActions.EXTRA_MAX_WIDTH_PCT, maxWidthPct)
                         maxTextLines = intent.getIntExtra(NowBarActions.EXTRA_MAX_TEXT_LINES, maxTextLines)
-                        showAsNotch = true
+                        showAsNotch = intent.getBooleanExtra(NowBarActions.EXTRA_SHOW_AS_NOTCH, showAsNotch)
                         quickAnim = intent.getBooleanExtra(NowBarActions.EXTRA_QUICK_ANIM, quickAnim)
                         springBouncePct = intent.getIntExtra(NowBarActions.EXTRA_SPRING_BOUNCE, springBouncePct)
                         animSpeedPct = intent.getIntExtra(NowBarActions.EXTRA_ANIM_SPEED_PCT, animSpeedPct)
@@ -1601,10 +1602,10 @@ private var hideInDnd = false
                             .putBoolean("faceid_show_label", faceIdShowLabel)
                             .putInt("mini_size_mode", miniSizeMode)
                             .apply()
-                        val scale = intent.getFloatExtra(NowBarActions.EXTRA_PILL_SCALE, ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getFloat("pill_scale", 1.0f)).coerceIn(0.80f, 1.20f)
-                        view.setPillScale(scale)
-                        val theme = intent.getIntExtra(NowBarActions.EXTRA_PILL_THEME, ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getInt("pill_theme", 0)).coerceIn(0, 3)
-                        view.setPillTheme(theme)
+                        pillScaleCached = intent.getFloatExtra(NowBarActions.EXTRA_PILL_SCALE, ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getFloat("pill_scale", 1.0f)).coerceIn(0.80f, 1.20f)
+                        view.setPillScale(pillScaleCached)
+                        pillThemeCached = intent.getIntExtra(NowBarActions.EXTRA_PILL_THEME, ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getInt("pill_theme", 0)).coerceIn(0, 3)
+                        view.setPillTheme(pillThemeCached)
                         expandStyle = intent.getIntExtra("expand_style", ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getInt("expand_style", 0)).coerceIn(0, 1)
                         ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).edit().putInt("expand_style", expandStyle).apply()
                         view.setExpandStyle(expandStyle)
