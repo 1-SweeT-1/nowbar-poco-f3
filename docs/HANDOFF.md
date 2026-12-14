@@ -1,7 +1,9 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.8.0`** on branch `main`
+- Release: **`v1.8.1`** on branch `main`
+- **Match Notification Controls Preview (`v1.8.1`)**:
+  - **`MainActivity.kt`**: rebuilt each category row inside **`ما يظهر في الكبسولة`** as its own rounded sub-card with `ON/OFF` switch (dims card to `0.48f` when OFF) + 3 always-visible pill chips (**`الكل`** / **`القفل فقط`** / **`الرئيسية فقط`**) tagged `ios_keep_color` so `applyIosTheme` never strips their active highlight.
 - **Organized Notification / Category Controls (`v1.8.0`)**:
   - Added single **`ما يظهر في الكبسولة`** accordion section in `MainActivity.kt` (under **🎨 الشكل والأحداث**) with quick presets (**`الكل`** / **`الأساسي`** / **`إخفاء الكل`**) and per-category ON/OFF + place cycle (**`الكل`** / **`القفل فقط`** / **`الرئيسية فقط`**) for all 7 categories: `calls`, `media`, `timer`, `charging`, `live`, `maps`, `download`.
   - **`NowBarModule.kt`**: persists and broadcasts `cat_*` / `cat_*_place` prefs and forwards them to `NowBarPillView.setCategoryRules(...)` (with `💼 شغل` automatically filtering to `calls` / `timer` / `charging`).

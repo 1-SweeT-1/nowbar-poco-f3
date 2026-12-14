@@ -1007,29 +1007,75 @@ class MainActivity : AppCompatActivity() {
         }
         tabAppearance.addView(quickRow)
         for ((k, label, _) in catSpecs) {
-            val row = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = android.view.Gravity.CENTER_VERTICAL
+            val catCard = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(dp(11), dp(8), dp(11), dp(9))
+                background = GradientDrawable().apply {
+                    setColor(pal.segBg)
+                    cornerRadius = dp(14).toFloat()
+                    setStroke(dp(1), pal.cardBorder)
+                }
+                layoutParams = LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(7) }
             }
-            val sw = makeSwitch(label, "cat_$k", true).apply {
-                layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            val isOnInit = prefs.getBoolean("cat_$k", true)
+            catCard.alpha = if (isOnInit) 1f else 0.48f
+            val sw = makeSwitch(label, "cat_$k", true) { on ->
+                catCard.alpha = if (on) 1f else 0.48f
+            }.apply {
+                setPadding(0, 0, 0, dp(4))
+                layoutParams = LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                )
             }
             catSwitches[k] = sw
-            val placeBtn = MaterialButton(this).apply {
-                val cur = prefs.getInt("cat_${k}_place", 0).coerceIn(0, 2)
-                text = placeNames[cur]
-                textSize = 10.5f
-                setPadding(dp(8), dp(2), dp(8), dp(2))
-                setOnClickListener {
-                    val next = (prefs.getInt("cat_${k}_place", 0) + 1) % placeNames.size
-                    prefs.edit().putInt("cat_${k}_place", next).apply()
-                    text = placeNames[next]
-                    pushSettings()
+            catCard.addView(sw)
+
+            val chipRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                    android.view.ViewGroup.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(2) }
+            }
+            val chips = mutableListOf<TextView>()
+            fun paintChips(activePlace: Int) {
+                chips.forEachIndexed { idx, tv ->
+                    val sel = idx == activePlace
+                    tv.setTextColor(if (sel) Color.WHITE else pal.muted)
+                    tv.background = GradientDrawable().apply {
+                        setColor(if (sel) pal.accent else Color.TRANSPARENT)
+                        cornerRadius = dp(99).toFloat()
+                        setStroke(dp(1), if (sel) pal.accent else pal.cardBorder)
+                    }
                 }
             }
-            row.addView(sw)
-            row.addView(placeBtn)
-            tabAppearance.addView(row)
+            placeNames.forEachIndexed { idx, pName ->
+                val chip = TextView(this).apply {
+                    text = pName
+                    textSize = 10.5f
+                    tag = "ios_keep_color"
+                    gravity = android.view.Gravity.CENTER
+                    typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.BOLD)
+                    setPadding(dp(6), dp(5), dp(6), dp(5))
+                    layoutParams = LinearLayout.LayoutParams(0, android.view.ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
+                        marginEnd = if (idx < placeNames.lastIndex) dp(5) else 0
+                    }
+                    setOnClickListener {
+                        prefs.edit().putInt("cat_${k}_place", idx).apply()
+                        paintChips(idx)
+                        pushSettings()
+                    }
+                }
+                chips.add(chip)
+                chipRow.addView(chip)
+            }
+            paintChips(prefs.getInt("cat_${k}_place", 0).coerceIn(0, 2))
+            catCard.addView(chipRow)
+            tabAppearance.addView(catCard)
         }
         tabAppearance.addView(makeSection("تخصيص زمن الاختفاء"))
         makeIntSlider(tabAppearance, "إخفاء الكبسولة الموسّعة تلقائياً", "collapse_delay_sec", 0, 30, 5, "") { v ->
