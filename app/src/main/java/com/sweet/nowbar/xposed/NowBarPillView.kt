@@ -1001,6 +1001,16 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
         }
     }
 
+    private var expandStyle = 0
+
+    fun setExpandStyle(style: Int) {
+        val clamped = style.coerceIn(0, 1)
+        if (expandStyle != clamped) {
+            expandStyle = clamped
+            render()
+        }
+    }
+
     fun setPillTheme(theme: Int) {
         if (pillTheme != theme) {
             pillTheme = 0
@@ -2126,10 +2136,23 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
             }
         }
 
-        if (isSlimMini || (miniMode && !isExpanded)) {
-            compactSub.visibility = View.GONE
+        val isHorizontalBanner = expandStyle == 1 && isExpanded && !isAodMode
+        if (isHorizontalBanner) {
+            compactSub.visibility = View.VISIBLE
+            compactSub.isSingleLine = true
+            compactSub.ellipsize = android.text.TextUtils.TruncateAt.MARQUEE
+            compactSub.marqueeRepeatLimit = -1
+            compactSub.isSelected = true
+            container.minimumWidth = (resources.displayMetrics.widthPixels * 0.88f).toInt().coerceAtLeast(dp(260))
+            expandedSection.visibility = View.GONE
+        } else {
+            compactSub.isSelected = false
+            compactSub.ellipsize = android.text.TextUtils.TruncateAt.END
+            if (isSlimMini || (miniMode && !isExpanded)) {
+                compactSub.visibility = View.GONE
+            }
+            expandedSection.visibility = if (isExpanded) View.VISIBLE else View.GONE
         }
-        expandedSection.visibility = if (isExpanded) View.VISIBLE else View.GONE
     }
 
     private fun buildMediaControls(card: NowBarCard.Media) {
@@ -2541,6 +2564,7 @@ class NowBarPillView(context: Context) : FrameLayout(context) {
     }
 
     override fun onDetachedFromWindow() {
+        compactSub.isSelected = false
         stopChargingPulse()
         autoCollapseHandler.removeCallbacks(aodShiftRunnable)
         autoCollapseHandler.removeCallbacksAndMessages(null)

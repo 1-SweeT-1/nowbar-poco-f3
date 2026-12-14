@@ -949,6 +949,18 @@ class MainActivity : AppCompatActivity() {
         val splitPillSwitch = makeSwitch("الكبسولة المزدوجة لإشعارين معاً (Split Pill)", "split_pill_enabled", true)
         tabAppearance.addView(swatchContainer)
         tabAppearance.addView(splitPillSwitch)
+        val expandStyleNames = arrayOf("النقطة (Pill)", "بانر أفقي (Vault)")
+        val expandStyleBtn = MaterialButton(this).apply {
+            val cur = prefs.getInt("expand_style", 0).coerceIn(0, 1)
+            text = "نمط التوسعة: ${expandStyleNames[cur]}"
+            setOnClickListener {
+                val next = (prefs.getInt("expand_style", 0) + 1) % expandStyleNames.size
+                prefs.edit().putInt("expand_style", next).apply()
+                text = "نمط التوسعة: ${expandStyleNames[next]}"
+                pushSettings()
+            }
+        }
+        tabAppearance.addView(expandStyleBtn)
         tabAppearance.addView(quickAnimSwitch)
         tabAppearance.addView(glowBorderSwitch)
         makeIntSlider(tabAppearance, "ارتداد النابض (dynamicSpot Spring)", "spring_bounce", 0, 100, 55, "%")
@@ -1468,6 +1480,7 @@ class MainActivity : AppCompatActivity() {
             putExtra(NowBarActions.EXTRA_AOD_PEEK, prefs.getBoolean("aod_peek", false))
             putExtra(NowBarActions.EXTRA_PILL_SCALE, prefs.getFloat("pill_scale", 1.0f))
             putExtra(NowBarActions.EXTRA_PILL_THEME, prefs.getInt("pill_theme", 0))
+            putExtra("expand_style", prefs.getInt("expand_style", 0))
             putExtra(NowBarActions.EXTRA_HOME_OFFSET_X, prefs.getInt("home_offset_x", 0))
             putExtra(NowBarActions.EXTRA_HOME_OFFSET_Y, prefs.getInt("home_offset_y", 0))
             putExtra(NowBarActions.EXTRA_EDGE_ROUNDING, prefs.getInt("edge_rounding", 100))

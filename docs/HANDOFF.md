@@ -1,7 +1,11 @@
 # HANDOFF — Now Bar (SweeT Lock)
 
 ## Current State
-- Release: **`v1.4.4`** on branch `main`
+- Release: **`v1.5.0`** on branch `main`
+- **Optional Horizontal Vault Banner (`v1.5.0`)**:
+  - Added `expand_style` (`0` = **النقطة (Pill)**, `1` = **بانر أفقي (Vault)**) across `NowBarModule.kt`, `NowBarPillView.kt`, and `MainActivity.kt` (under **الشكل والأحداث ← ثيم التطبيق والحركة**).
+  - When `expandStyle == 1 && isExpanded && !isAodMode`, the pill expands horizontally into a sleek top banner (`88%` screen width) with live scrolling marquee subtitle (`isSelected = true` strictly while expanded, reset on collapse/detach) without dropping vertically over apps/games.
+  - AOD remains pure `#000000` Charging `C2+C3` untouched.
 - **Realistic AOD Charging Colors + Visible Watt-Synced Pulse (`v1.4.2`–`v1.4.4`)**:
   - **`NowBarPillView.kt`**:
     - Dynamic realistic semantic palette for AOD Charging `C2+C3`: Battery ring/border (`<20%` `#FF453A`, `20–49%` `#FF9F0A`, `50–79%` `#30D158`, `80–100%` `#34D399`), Watt (`<10W` `#94A3B8`, `10–19W` `#38BDF8`, `20–29W` `#30D158`, `30W+` `#FACC15`), Volt (`#60A5FA` / `>=4.45V` `#F97316`), Temp (`<32°C` `#67E8F9`, `32–36°C` `#86EFAC`, `37–41°C` `#FBBF24`, `>=42°C` `#FF453A`).

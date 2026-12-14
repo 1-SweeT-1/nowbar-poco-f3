@@ -158,6 +158,7 @@ private var hideInDnd = false
     private var showOnHome = true
     private var pillScaleCached = 1.0f
     private var pillThemeCached = 0
+    private var expandStyle = 0
     private var showCustomOverlay = true
     private var lockX = 0
     private var lockY = 180
@@ -827,6 +828,7 @@ private var hideInDnd = false
             edgeRounding = prefs.getInt("edge_rounding", 100)
             pillScaleCached = prefs.getFloat("pill_scale", 1.0f).coerceIn(0.80f, 1.20f)
             pillThemeCached = prefs.getInt("pill_theme", 0).coerceIn(0, 3)
+            expandStyle = prefs.getInt("expand_style", 0).coerceIn(0, 1)
             maxWidthPct = prefs.getInt("max_width_pct", 100)
             maxTextLines = prefs.getInt("max_text_lines", 3)
             showAsNotch = true
@@ -1583,6 +1585,9 @@ private var hideInDnd = false
                         view.setPillScale(scale)
                         val theme = intent.getIntExtra(NowBarActions.EXTRA_PILL_THEME, ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getInt("pill_theme", 0)).coerceIn(0, 3)
                         view.setPillTheme(theme)
+                        expandStyle = intent.getIntExtra("expand_style", ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).getInt("expand_style", 0)).coerceIn(0, 1)
+                        ctx.getSharedPreferences("nowbar_pos", Context.MODE_PRIVATE).edit().putInt("expand_style", expandStyle).apply()
+                        view.setExpandStyle(expandStyle)
                         view.setLockIconMode(lockIconMode)
                         view.setMiniSizeMode(miniSizeMode)
                         view.setAutoCollapseDelayMs(collapseDelaySec * 1000L)
@@ -1970,6 +1975,7 @@ private var hideInDnd = false
         view.setLockPositionDrag(false)
         view.setPillScale(pillScaleCached)
         view.setPillTheme(pillThemeCached)
+        view.setExpandStyle(expandStyle)
         if (!systemEvents || !sysChargingEvents) {
             view.removeCard("charging")
             wasChargingPlugged = false
